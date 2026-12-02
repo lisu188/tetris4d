@@ -75,6 +75,11 @@ class RendererTests(unittest.TestCase):
                 for method, fn in old_methods.items():
                     if method not in ('render_metrics', '__init__', 'refresh_plan', 'place', '_draw_now'):
                         candidate = copy.deepcopy(new_methods[method])
+                        if method == 'change_policy':
+                            expected = ast.parse(
+                                'if self.automatic_budget:\n    self.candidates = default_candidate_budget(self.policy.get())'
+                            ).body[0]
+                            self.assertEqual(ast.dump(candidate.body.pop(0)), ast.dump(expected))
                         if method == '_advance_search':
                             expected = ast.parse("if self.decision is not None and self.decision.policy == 'neural' and self.decision.target is not None:\n    self.target.set(str(self.decision.target))").body[0]
                             removed = []
@@ -102,6 +107,14 @@ class RendererTests(unittest.TestCase):
                     # comparison still checks every old signature, capability check and call.
                     signature = next(n for n in ast.walk(node) if isinstance(n, ast.Assign)
                                      and ast.unparse(n.targets[0]) == 'signatures')
+                    wells = ast.parse(dedent("""
+                        {
+                            't4_cross_wells': [pointer, pointer, integer, integer, ctypes.c_uint32, integer, pointer],
+                            't4_cross_wells_weighted': [pointer, pointer, integer, integer, ctypes.c_uint32, integer, pointer, pointer],
+                        }
+                    """), mode='eval').body
+                    signature.value.keys[1:1] = wells.keys
+                    signature.value.values[1:1] = wells.values
                     extra = ast.parse("{'t4_sustained_metrics': [pointer, pointer, integer, pointer, pointer, integer, integer, pointer, pointer, pointer]}").body[0].value
                     signature.value.keys.extend(extra.keys)
                     signature.value.values.extend(extra.values)
@@ -132,6 +145,15 @@ class RendererTests(unittest.TestCase):
                         finally:
                             app.close()
                     """)).body
+                    # Derive the optional GUI budget while keeping rendering and event-loop setup identical.
+                    declaration = ast.parse(
+                        'budget = None if args.automatic_budget and NEURAL_AGENT is None else args.candidates'
+                    ).body[0]
+                    setup = next(i for i, stmt in enumerate(candidate.body) if ast.dump(stmt) == ast.dump(declaration))
+                    candidate.body.pop(setup)
+                    app_call = candidate.body[setup].value
+                    self.assertEqual((app_call.func.id, ast.unparse(app_call.args[4])), ('TetrisApp', 'budget'))
+                    app_call.args[4] = ast.parse('args.candidates', mode='eval').body
                 if name == 'pooled_histograms':
                     # Exact C-speed validation of the 4096 heights (issue #35).
                     original = 'any((not isinstance(h, int) or not 0 <= h <= HEIGHT for h in heights))'
