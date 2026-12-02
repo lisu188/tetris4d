@@ -1498,7 +1498,7 @@ def choose_cross_wells_move(board: Board, piece: str, turn: int,
 
 
 TRAINED_WELLS_MODEL = Path(__file__).resolve().parent / 'models' / 'trained-wells-v2.json'
-_TRAINED_WELLS_WEIGHTS = None
+DISCOVERY_WELLS_MODEL = TRAINED_WELLS_MODEL.with_name('trained-wells-discovery.json')
 
 
 TRAINED_WELLS_FEATURES = 9
@@ -1513,20 +1513,22 @@ def full_wells_weights(weights) -> tuple[float, ...]:
     return weights + (0.0,) * (TRAINED_WELLS_FEATURES - len(weights))
 
 
-def trained_wells_weights() -> tuple[float, ...]:
-    global _TRAINED_WELLS_WEIGHTS
-    if _TRAINED_WELLS_WEIGHTS is None:
-        model = json.loads(TRAINED_WELLS_MODEL.read_text())
-        expected = _TRAINED_WELLS_SCHEMAS.get(model.get('schema'))
-        if expected is None or len(model['weights']) != expected:
-            raise ValueError(f'{TRAINED_WELLS_MODEL} is not a trained-wells-linear model.')
-        _TRAINED_WELLS_WEIGHTS = full_wells_weights(model['weights'])
-    return _TRAINED_WELLS_WEIGHTS
+def load_wells_weights(path: Path) -> tuple[float, ...]:
+    model = json.loads(path.read_text())
+    expected = _TRAINED_WELLS_SCHEMAS.get(model.get('schema'))
+    if expected is None or len(model['weights']) != expected:
+        raise ValueError(f'{path} is not a trained-wells-linear model.')
+    return full_wells_weights(model['weights'])
+
+
+@lru_cache(maxsize=4)
+def trained_wells_weights(piece_set: str = 'expanded') -> tuple[float, ...]:
+    return load_wells_weights(DISCOVERY_WELLS_MODEL if piece_set == 'discovery' else TRAINED_WELLS_MODEL)
 
 
 def choose_trained_wells_move(board: Board, piece: str, turn: int,
                               budget: int = CROSS_WELLS_CANDIDATES,
-                              weights: tuple[float, ...] | None = None) -> Decision | None:
+                              weights: tuple[float, ...] | None = None, *, piece_set: str = 'expanded') -> Decision | None:
     """Score CROSS-well candidates with the learned linear weights."""
     if piece not in SHAPES or type(turn) is not int or turn < 0:
         raise ValueError('Expected a registered piece and a nonnegative turn.')
@@ -1535,7 +1537,7 @@ def choose_trained_wells_move(board: Board, piece: str, turn: int,
     if BACKEND != 'native':
         raise ValueError('Trained wells requires the native backend. Build it with python tools/build_native.py.')
     started = time.perf_counter()
-    vector = _NUMPY.asarray(trained_wells_weights() if weights is None else full_wells_weights(weights),
+    vector = _NUMPY.asarray(trained_wells_weights(piece_set) if weights is None else full_wells_weights(weights),
                             dtype=_NUMPY.float64)
     context = evaluate_board(board)
     shapes = native_shapes(piece)
@@ -1555,8 +1557,12 @@ def choose_trained_wells_move(board: Board, piece: str, turn: int,
                     1, 1, budget, bool(budget and len(shapes) > 1), 'trained-wells')
 
 
-def cross_wells_decision_steps(board: Board, piece: str, turn: int, budget: int, trained: bool = False):
-    decision = (choose_trained_wells_move if trained else choose_cross_wells_move)(board, piece, turn, budget)
+def cross_wells_decision_steps(board: Board, piece: str, turn: int, budget: int, trained: bool = False,
+                              piece_set: str = 'expanded'):
+    if trained:
+        decision = choose_trained_wells_move(board, piece, turn, budget, piece_set=piece_set)
+    else:
+        decision = choose_cross_wells_move(board, piece, turn, budget)
     yield decision.evaluations if decision else 0
     return decision
 
@@ -2930,7 +2936,7 @@ class TetrisApp:
             elif self.policy.get() in WELL_POLICIES:
                 self.search = cross_wells_decision_steps(self.game.board, self.game.current,
                                                          self.game.pieces, self.candidates,
-                                                         self.policy.get() == 'trained-wells')
+                                                         self.policy.get() == 'trained-wells', self.game.piece_set)
             elif self.policy.get() in TARGET_POLICIES:
                 self.search = (sustained_decision_steps if self.policy.get() == 'sustained' else hyperlayer_decision_steps)(self.game.board, self.game.current, int(self.target.get()),
                                                         self.candidates, self.game.pieces)
@@ -3528,7 +3534,8 @@ def run_game(seed: int, pieces: int, depth: int, beam: int, candidates: int, pol
             elif policy == 'cross-wells':
                 decision = choose_cross_wells_move(game.board, game.current, game.pieces, candidates)
             elif policy == 'trained-wells':
-                decision = choose_trained_wells_move(game.board, game.current, game.pieces, candidates)
+                decision = choose_trained_wells_move(game.board, game.current, game.pieces, candidates,
+                                                     piece_set=game.piece_set)
             elif policy in TARGET_POLICIES:
                 decision = (choose_sustained_move if policy == 'sustained' else choose_hyperlayer_move)(game.board, game.current, active_target, candidates, game.pieces)
             else:

@@ -2,7 +2,7 @@
 """Play a trained-wells game to a placement cap, record it, and replay it.
 
 ``play`` starts from an empty board, uses only the learned linear well scorer,
-and records every hard drop as seven bytes: (expanded piece index, rotation,
+and records every hard drop as seven bytes: (catalog piece index, rotation,
 x, y, w, landing z, cleared layers). ``replay`` regenerates the seeded piece
 stream on its own and drops each recorded placement with ``reference_drop``,
 which lowers the rigid piece one Z step at a time onto occupied cells and
@@ -11,6 +11,8 @@ compacts full hyperlayers independently of the fast engine path.
 from __future__ import annotations
 
 import argparse
+import ctypes
+from functools import partial
 import gzip
 import hashlib
 import json
@@ -28,17 +30,27 @@ def board_sha(board) -> str:
     return hashlib.sha256(struct.pack('<4096H', *board)).hexdigest()
 
 
-def play(seed: int, cap: int, model: Path, record: Path, progress: Path, every: int) -> dict:
+def native_wells_loop(engine, catalog_size: int):
+    """Bind the batch loop to shape tables in the engine's catalog order."""
+    loop = engine._NATIVE.t4_play_trained_wells_catalog
+    pointer = ctypes.c_void_p
+    loop.argtypes = [ctypes.c_int, pointer, pointer, pointer, pointer, pointer, ctypes.c_int,
+                     ctypes.c_uint32, ctypes.c_int, pointer, pointer]
+    loop.restype = ctypes.c_int
+    return partial(loop, catalog_size)
+
+
+def play(seed: int, cap: int, model: Path, record: Path, progress: Path, every: int,
+         piece_set: str = 'expanded') -> dict:
     t4.configure_backend('native')
-    t4.TRAINED_WELLS_MODEL = model
-    weights = t4.trained_wells_weights()
-    game = t4.Game(seed, 'expanded')
+    weights = t4.load_wells_weights(model)
+    game = t4.Game(seed, piece_set)
     moves = bytearray()
     peak = new_holes = 0
     started = time.time()
     with progress.open('w') as log:
         while not game.game_over and game.pieces < cap:
-            decision = t4.choose_trained_wells_move(game.board, game.current, game.pieces)
+            decision = t4.choose_trained_wells_move(game.board, game.current, game.pieces, weights=weights)
             if decision is None:
                 break
             c, move = decision.move.candidate, decision.move
@@ -55,7 +67,7 @@ def play(seed: int, cap: int, model: Path, record: Path, progress: Path, every: 
     with gzip.open(record, 'wb', compresslevel=9) as handle:
         handle.write(bytes(moves))
     heights, holes = t4.board_features(game.board)
-    return {'seed': seed, 'cap': cap, 'placements': game.pieces, 'layers': game.layers,
+    return {'seed': seed, 'piece_set': piece_set, 'cap': cap, 'placements': game.pieces, 'layers': game.layers,
             'cells_placed': game.cells_placed, 'top_out': game.game_over,
             'stop_reason': 'top_out' if game.game_over else ('piece_limit' if game.pieces >= cap else 'no_decision'),
             'final_max_height': max(heights), 'final_holes': holes,
@@ -104,23 +116,18 @@ def step_drop(board, piece: str, rotation: int, x: int, y: int, w: int):
     return compacted, t4.HEIGHT - len(retained), z
 
 
-def play_native(seed: int, cap: int, model: Path, record: Path, progress: Path, every: int) -> dict:
+def play_native(seed: int, cap: int, model: Path, record: Path, progress: Path, every: int,
+                piece_set: str = 'expanded') -> dict:
     """Same policy and record format as play(), with the game loop in C.
 
     The seeded piece stream is still drawn in Python; the native loop calls
     the identical t4_cross_wells_weighted scorer with the same board, piece,
     turn and budget, applies the drop and compacts full levels.
     """
-    import ctypes
     import numpy as np
     t4.configure_backend('native')
-    t4.TRAINED_WELLS_MODEL = model
-    weights = np.asarray(t4.trained_wells_weights(), dtype=np.float64)
-    play_loop = t4._NATIVE.t4_play_trained_wells
-    pointer = ctypes.c_void_p
-    play_loop.argtypes = [pointer, pointer, pointer, pointer, pointer, ctypes.c_int, ctypes.c_uint32,
-                          ctypes.c_int, pointer, pointer]
-    play_loop.restype = ctypes.c_int
+    weights = np.asarray(t4.load_wells_weights(model), dtype=np.float64)
+    play_loop = native_wells_loop(t4, len(t4.PIECE_NAMES))
     records = [t4.native_shapes(name) for name in t4.PIECE_NAMES]
     counts = np.array([len(r) for r in records], dtype=np.int32)
     offsets = np.concatenate([[0], np.cumsum(counts)[:-1]]).astype(np.int32)
@@ -129,7 +136,7 @@ def play_native(seed: int, cap: int, model: Path, record: Path, progress: Path, 
     sizes = np.array([t4.PIECE_SIZES[name] for name in t4.PIECE_NAMES], dtype=np.int64)
     bit_length = np.array([v.bit_length() for v in range(1 << 16)], dtype=np.int64)
     bit_count = np.array([v.bit_count() for v in range(1 << 16)], dtype=np.int64)
-    stream = t4.PieceStream(seed, 'expanded')
+    stream = t4.PieceStream(seed, piece_set)
     board = np.zeros(t4.AREA, dtype=np.uint16)
     digest, placed, layers, cells, peak = hashlib.sha256(), 0, 0, 0, 0
     top_out, started = False, time.time()
@@ -163,7 +170,7 @@ def play_native(seed: int, cap: int, model: Path, record: Path, progress: Path, 
         following = stream.pop()
     final = tuple(int(v) for v in board)
     heights, holes = t4.board_features(final)
-    return {'seed': seed, 'cap': cap, 'placements': placed, 'layers': layers, 'cells_placed': cells,
+    return {'seed': seed, 'piece_set': piece_set, 'cap': cap, 'placements': placed, 'layers': layers, 'cells_placed': cells,
             'top_out': top_out, 'stop_reason': 'top_out' if top_out else 'piece_limit',
             'final_max_height': max(heights), 'final_holes': holes,
             'occupied_cells': sum(m.bit_count() for m in final),
@@ -174,11 +181,11 @@ def play_native(seed: int, cap: int, model: Path, record: Path, progress: Path, 
             'engine': 'native-loop', 'play_seconds': round(time.time() - started, 1)}
 
 
-def replay(seed: int, record: Path) -> dict:
+def replay(seed: int, record: Path, piece_set: str = 'expanded') -> dict:
     data = gzip.open(record, 'rb').read()
     if len(data) % 7:
         raise ValueError('Record length is not a whole number of placements.')
-    stream = t4.PieceStream(seed, 'expanded')
+    stream = t4.PieceStream(seed, piece_set)
     board, layers, max_seen, started = t4.EMPTY_BOARD, 0, 0, time.time()
     cross_checked = 0
     for i in range(0, len(data), 7):
@@ -201,7 +208,7 @@ def replay(seed: int, record: Path) -> dict:
         if (i // 7) % 4096 == 0:
             max_seen = max(max_seen, max(m.bit_length() for m in board))
     following = stream.pop()
-    return {'placements_replayed': len(data) // 7, 'layers': layers, 'board_sha256': board_sha(board),
+    return {'piece_set': piece_set, 'placements_replayed': len(data) // 7, 'layers': layers, 'board_sha256': board_sha(board),
             'moves_sha256': hashlib.sha256(data).hexdigest(), 'next_piece': following,
             'next_piece_has_legal_move': t4.has_legal_move(board, following),
             'reference_drop_cross_checks': cross_checked,
@@ -215,7 +222,8 @@ def main() -> int:
     p = sub.add_parser('play')
     p.add_argument('--seed', type=int, required=True)
     p.add_argument('--cap', type=int, default=1_000_000)
-    p.add_argument('--model', type=Path, default=ROOT / 'models' / 'trained-wells.json')
+    p.add_argument('--model', type=Path,
+                   help='Defaults to the discovery checkpoint for discovery, or the historical v1 verifier model otherwise.')
     p.add_argument('--output', type=Path, required=True)
     p.add_argument('--every', type=int, default=10_000)
     p.add_argument('--engine', choices=('python', 'native'), default='python',
@@ -223,15 +231,22 @@ def main() -> int:
     r = sub.add_parser('replay')
     r.add_argument('--seed', type=int, required=True)
     r.add_argument('--output', type=Path, required=True)
+    for parser in (p, r):
+        parser.add_argument('--piece-set', choices=tuple(t4.PIECE_SETS), default='expanded')
     args = ap.parse_args()
     args.output.mkdir(parents=True, exist_ok=True)
     record = args.output / f'moves-{args.seed}.bin.gz'
     if args.command == 'play':
         runner = play_native if args.engine == 'native' else play
-        result = runner(args.seed, args.cap, args.model, record, args.output / f'progress-{args.seed}.jsonl', args.every)
+        if args.cap < 1 or args.every < 1:
+            p.error('--cap and --every must be positive')
+        model = args.model or (t4.DISCOVERY_WELLS_MODEL if args.piece_set == 'discovery'
+                               else ROOT / 'models' / 'trained-wells.json')
+        result = runner(args.seed, args.cap, model, record, args.output / f'progress-{args.seed}.jsonl',
+                        args.every, args.piece_set)
         name = f'play-{args.seed}.json'
     else:
-        result = replay(args.seed, record)
+        result = replay(args.seed, record, args.piece_set)
         name = f'replay-{args.seed}.json'
     (args.output / name).write_text(json.dumps(result, indent=2) + '\n')
     print(json.dumps(result, indent=2))
