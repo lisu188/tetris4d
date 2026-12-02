@@ -8,6 +8,7 @@ from pathlib import Path
 import sys
 import tkinter as tk
 from textwrap import dedent
+from tkinter import ttk
 from types import SimpleNamespace
 import unittest
 
@@ -62,6 +63,8 @@ class RendererTests(unittest.TestCase):
         after = ast.parse((ROOT / 'sparse_tetris_4d_optimized.py').read_text(encoding='utf-8'))
         def named(tree):
             return {node.name: node for node in tree.body if isinstance(node, (ast.FunctionDef, ast.ClassDef))}
+        def statement_index(body, prefix):
+            return next(i for i, stmt in enumerate(body) if ast.unparse(stmt).startswith(prefix))
         old, new = named(before), named(after)
         for name, node in old.items():
             # The fused native board evaluator is checked against this same historical
@@ -75,6 +78,21 @@ class RendererTests(unittest.TestCase):
                 for method, fn in old_methods.items():
                     if method not in ('render_metrics', '__init__', 'refresh_plan', 'place', '_draw_now'):
                         candidate = copy.deepcopy(new_methods[method])
+                        if method == 'use_piece':
+                            # Selection moves into Game so the replay can record it; the GUI still
+                            # cancels the search and resets every manual control in its original order.
+                            fn.body[0] = ast.parse('self.game.use_practice_piece(name)').body[0]
+                            start = statement_index(fn.body, 'self.game.current = name')
+                            del fn.body[start:start + 2]
+                        if method == 'show_gallery':
+                            # The card layout is exercised through Tk below. Keep the existing
+                            # pause, reuse and window setup behavior covered by the AST comparison.
+                            for definition in (fn, candidate):
+                                title = definition.body[statement_index(definition.body, 'window.title(')]
+                                title.value.args = [ast.Constant('4D piece gallery')]
+                                first_label = statement_index(definition.body, 'ttk.Label(window,')
+                                update = statement_index(definition.body, 'window.update_idletasks()')
+                                del definition.body[first_label:update]
                         if method == 'change_policy':
                             expected = ast.parse(
                                 'if self.automatic_budget:\n    self.candidates = default_candidate_budget(self.policy.get())'
@@ -102,6 +120,27 @@ class RendererTests(unittest.TestCase):
                         expected = ast.parse(f'search_score: {annotation}').body[0]
                         self.assertEqual([ast.dump(field) for field in fields], [ast.dump(expected)])
                         fields[0].annotation = ast.parse('float', mode='eval').body
+                if name == 'run_piece_tests':
+                    # Preserve the independent geometry and collision oracles in the CLI self-test.
+                    # The catalog-size check, seeded bag fixtures and per-bag autoplay now cover discovery.
+                    for definition in (node, candidate):
+                        body = definition.body
+                        del body[statement_index(body, 'check(len(')]
+                    fixture = statement_index(candidate.body, 'historical_bags =')
+                    del candidate.body[fixture:statement_index(candidate.body, 'collision_cases =')]
+                    old_game = statement_index(node.body, 'game = Game(31,')
+                    games = statement_index(candidate.body, "for piece_set in ('4d', 'discovery'):")
+                    # Check that both modes still execute every original autoplay step and
+                    # conservation assertion. Only the diagnostic text differs within the loop.
+                    old_drops = node.body[old_game + 1]
+                    new_drops = candidate.body[games].body[2]
+                    for drops in (old_drops, new_drops):
+                        for stmt in drops.body:
+                            if isinstance(stmt, ast.Expr) and ast.unparse(stmt.value.func) == 'check':
+                                stmt.value.args.pop()
+                    self.assertEqual(list(map(ast.dump, old_drops.body)), list(map(ast.dump, new_drops.body)))
+                    del node.body[old_game:statement_index(node.body, 'return ')]
+                    del candidate.body[games]
                 if name == '_load_native':
                     # Extend the historical ABI at the exact binding point. The global AST
                     # comparison still checks every old signature, capability check and call.
@@ -167,6 +206,29 @@ class RendererTests(unittest.TestCase):
                     candidate = RestoreValidation().visit(candidate)
                     self.assertEqual(len(swapped), 1)
                 if name == 'Game':
+                    reset = next(method for method in node.body if getattr(method, 'name', None) == 'reset')
+                    counts = statement_index(reset.body, 'self.piece_counts =')
+                    reset.body[counts:counts + 1] = ast.parse(
+                        "count_names = PIECE_NAMES if self.piece_set == 'discovery' else PIECE_SETS['expanded']\n"
+                        "self.piece_counts = dict.fromkeys(count_names, 0)"
+                    ).body
+                    commit = next(method for method in node.body if getattr(method, 'name', None) == 'commit')
+                    increment = statement_index(commit.body, 'self.piece_counts[move.piece] +=')
+                    commit.body[increment] = ast.parse(
+                        'self.piece_counts[move.piece] = self.piece_counts.get(move.piece, 0) + 1'
+                    ).body[0]
+                    practice = next(i for i, method in enumerate(candidate.body)
+                                    if getattr(method, 'name', None) == 'use_practice_piece')
+                    expected = ast.parse(
+                        "def use_practice_piece(self, name: str) -> None:\n"
+                        "    if name not in SHAPES:\n"
+                        "        raise ValueError('Unknown practice piece.')\n"
+                        "    if _RECORDING is not None:\n"
+                        "        _RECORDING.practice(self, name)\n"
+                        "    self.current = name\n"
+                        "    self.game_over = not has_legal_move(self.board, name)"
+                    ).body[0]
+                    self.assertEqual(ast.dump(candidate.body.pop(practice)), ast.dump(expected))
                     # The game library adds optional recording hooks only: a finalizer,
                     # `recording = ...` lookups and `if recording is not None:` calls.
                     # Every pre-existing engine statement must remain identical.
@@ -217,7 +279,11 @@ class RendererTests(unittest.TestCase):
                     candidate = StripRecording().visit(candidate)
                     self.assertEqual(sorted(hooks), ['__del__', 'call', 'call', 'call', 'lookup', 'lookup'])
                 self.assertEqual(ast.dump(node), ast.dump(candidate), name)
-        self.assertEqual(game.PIECE_CELLS, baseline.PIECE_CELLS)
+        self.assertEqual({name: game.PIECE_CELLS[name] for name in baseline.PIECE_NAMES}, baseline.PIECE_CELLS)
+        self.assertEqual(set(game.PIECE_CELLS) - set(baseline.PIECE_NAMES),
+                         {'SAIL', 'YOKE', 'CLASP', 'KEEL', 'SWITCHBACK'})
+        for piece_set, names in baseline.PIECE_SETS.items():
+            self.assertEqual(game.PIECE_SETS[piece_set], names)
         self.assertEqual(game.ROUGHNESS_TABLE, baseline.ROUGHNESS_TABLE)
 
     def test_default_commit_keeps_render_history_and_matches_historical_game(self):
@@ -255,6 +321,36 @@ class RendererTests(unittest.TestCase):
                                  (actual.board, actual.heights, actual.holes))
                 self.assertEqual(old.stream.bag, new.stream.bag)
                 self.assertEqual(old.stream.rng.getstate(), new.stream.rng.getstate())
+
+    def test_gallery_previews_and_selects_every_piece_on_both_tabs(self):
+        selected = []
+        app = SimpleNamespace(root=self.root, gallery=None, running=True,
+                              start_button=ttk.Button(self.root), use_piece=selected.append)
+        game.TetrisApp.show_gallery(app)
+        gallery = app.gallery
+        game.TetrisApp.show_gallery(app)
+        self.assertIs(app.gallery, gallery)
+        self.assertFalse(app.running)
+        notebook, = (widget for widget in gallery.winfo_children() if isinstance(widget, ttk.Notebook))
+        groups = {'Discovery': game.DISCOVERY_PIECE_CELLS, 'Original 4D': baseline.NEW_PIECE_CELLS}
+        self.assertEqual([notebook.tab(tab, 'text') for tab in notebook.tabs()], list(groups))
+        for tab in notebook.tabs():
+            notebook.select(tab)
+            self.root.update()
+            names = groups[notebook.tab(tab, 'text')]
+            cards = notebook.nametowidget(tab).winfo_children()
+            self.assertEqual(len(cards), len(names))
+            for name, card in zip(names, cards):
+                with self.subTest(name=name):
+                    widgets = card.winfo_children()
+                    preview, = (w for w in widgets if isinstance(w, tk.Canvas))
+                    self.assertEqual(preview.itemcget('preview_header', 'text'),
+                                     f'PIECE: {name} · {game.PIECE_SIZES[name]} cells')
+                    self.assertTrue(preview.find_withtag('preview_face'))
+                    button, = (w for w in widgets if isinstance(w, ttk.Button))
+                    self.assertEqual(button.cget('text'), f'Use {name}')
+                    button.invoke()
+                    self.assertEqual(selected[-1], name)
 
     def test_board_evaluation_matches_renderer_baseline(self):
         backend = game.BACKEND

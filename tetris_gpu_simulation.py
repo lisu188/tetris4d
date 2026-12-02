@@ -446,8 +446,9 @@ class GpuPreparer:
             raise ValueError("GpuPreparer requires CUDA")
         if game.BACKEND != "native":
             raise ValueError("GPU preparation requires the native reference backend")
-        self.names = tuple(game.PIECE_NAMES)
-        self.rotations = max(map(len, game.SHAPES.values()))
+        self.names = neural.NAMES
+        catalog = [game.SHAPES[name] for name in self.names]
+        self.rotations = max(map(len, catalog))
         self.budget = self.config.screening_budget
         self.group_exhaustive = group_exhaustive
         self.two_stage = two_stage
@@ -457,7 +458,7 @@ class GpuPreparer:
             "candidate_budget_bound" if self.budget > MAX_GPU_CANDIDATES else
             "shortlist_bound" if self.config.shortlist > MAX_GPU_SHORTLIST else
             "shortlist_mode" if self.config.shortlist_mode not in ("teacher-random", "teacher-top") else
-            "catalog_columns" if any(len(s.columns) > 8 for shapes in game.SHAPES.values() for s in shapes)
+            "catalog_columns" if any(len(s.columns) > 8 for shapes in catalog for s in shapes)
             else None)
         self.spatial = self.config.architecture in neural.SPATIAL_ARCHITECTURES
         # Exact CPU fallback rows skip the slow host afterstate pass; V4 descriptors
@@ -466,7 +467,7 @@ class GpuPreparer:
                                  if self.spatial else self.config)
         if self._reference_only_reason is not None:
             return
-        width = max(len(s.cells) for shapes in game.SHAPES.values() for s in shapes)
+        width = max(len(s.cells) for shapes in catalog for s in shapes)
         table = np.zeros((len(self.names), self.rotations, width, 4), dtype=np.int32)
         present = np.zeros((len(self.names), self.rotations, width), dtype=np.bool_)
         for i, piece in enumerate(self.names):
@@ -671,6 +672,8 @@ class GpuPreparer:
             raise ValueError("Targets must be integers in [0, 15]")
         if not states:
             return DevicePreparedBatch((), (), {}, torch.empty(0, dtype=torch.int64, device=self.device), (), ())
+        if any(state.piece_set not in game.NEURAL_PIECE_SETS for state in states):
+            raise ValueError("GPU neural preparation requires a checkpoint-compatible piece set")
         if self._reference_only_reason is not None:
             return self._reference_batch(states, targets, self._reference_only_reason)
         piece_ids = [self.names.index(state.current) for state in states]

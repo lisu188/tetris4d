@@ -31,7 +31,7 @@ class NativeSustainedMetricsTests(unittest.TestCase):
         self.assertEqual(len(actual[0]), len(specs))
         return actual
 
-    def test_600_board_piece_target_batches_preserve_every_row(self):
+    def test_board_piece_target_batches_preserve_every_row(self):
         rng = random.Random(194613)
         boards = [game.EMPTY_BOARD, (65535,) * game.AREA, (32767,) * game.AREA,
                   tuple((1 << rng.randrange(17)) - 1 for _ in range(game.AREA)),
@@ -54,7 +54,7 @@ class NativeSustainedMetricsTests(unittest.TestCase):
                     rows += len(specs)
                     batches += 1
                     self.np.testing.assert_array_equal(scores, before)
-        self.assertEqual(batches, 600)
+        self.assertEqual(batches, 800)
         self.assertGreater(blocked_rows, 0)
         self.assertGreater(illegal_rows, 0)
         print(json.dumps(dict(exact_sustained_batches=batches, exact_sustained_rows=rows,

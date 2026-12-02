@@ -772,7 +772,7 @@ def arguments(argv=None):
     parser.add_argument('--pieces', type=int, default=DEFAULT_EPISODE_CAP,
                         help='Training episode cap in placements, 0 for unlimited')
     parser.add_argument('--seed', type=int, default=150000)
-    parser.add_argument('--piece-set', choices=tuple(game.PIECE_SETS), default='expanded')
+    parser.add_argument('--piece-set', choices=game.NEURAL_PIECE_SETS, default='expanded')
     parser.add_argument('--warmup-updates', type=int, default=128)
     parser.add_argument('--lr', type=float, default=1e-4)
     parser.add_argument('--entropy', type=float, default=.001)
