@@ -16,8 +16,8 @@ import sparse_tetris_4d_optimized as game
 import tetris_game_library as library
 
 
-def play(seed, placements, annotate=True):
-    state = game.Game(seed, 'expanded')
+def play(seed, placements, annotate=True, piece_set='expanded'):
+    state = game.Game(seed, piece_set)
     library.tag(state, phase='unit', source='test')
     rows = []
     for _ in range(placements):
@@ -85,6 +85,50 @@ class GameLibraryTests(unittest.TestCase):
         self.assertEqual(len(list((self.root / 'games').rglob('*.npz'))), 1)
         # Replays are not re-recorded.
         self.assertEqual(len(self.index()), 2)
+
+    def test_replay_catalogues_for_original_and_discovery_bags(self):
+        for piece_set in ('classic', '4d', 'expanded'):
+            self.assertEqual(library.engine_fingerprint(game, piece_set),
+                             '27027b83eeada6b5911f89c434b11550ea2ffe50272446cbe4d7c35bd231f1d9')
+        state, _ = play(4105, 20, piece_set='discovery')
+        library.finish(state, 'piece_limit')
+        record = library.load(self.root / self.index()[0]['file'])
+        self.assertNotEqual(record.meta['pieces_sha256'], library.engine_fingerprint(game))
+        self.assertEqual(set(record.moves[:, 0]), set(range(20)))
+        self.assertEqual(len(list(library.replay(record))), 20)
+
+    def test_practice_overrides_replay_across_seeded_draws_and_bag_changes(self):
+        for piece_set in ('expanded', 'discovery'):
+            state = game.Game(25, piece_set)
+            original = state.current
+            chosen = next(name for name in game.DISCOVERY_PIECE_CELLS if name != original)
+            state.use_practice_piece('I')
+            state.use_practice_piece(chosen)
+            state.commit(game.make_move(state.board, chosen, 0, 0, 0, 0))
+            following = state.current
+            state.use_practice_piece('T')
+            state.use_practice_piece(following)
+            state.commit(game.make_move(state.board, following, 0, 3, 0, 0))
+            state.use_practice_piece('O')  # unplaced selection at reset
+            state.piece_set, state.seed = 'classic', 26
+            state.reset()
+            record = library.load(self.root / self.index()[-1]['file'])
+            self.assertEqual((record.meta['piece_set'], record.meta['seed']), (piece_set, 25))
+            self.assertEqual(record.meta['practice_draws'], {'0': original})
+            self.assertEqual([move.piece for _, move, _ in library.replay(record)], [chosen, following])
+            del record.meta['practice_draws']
+            with self.assertRaises(ValueError):
+                list(library.replay(record))
+
+    def test_new_log_on_copied_state_uses_game_identity(self):
+        state = game.Game(88, '4d')
+        state._library_log = None
+        library.tag(state, phase='training')
+        state.commit(game.make_move(state.board, state.current, 0, 0, 0, 0))
+        library.finish(state, 'piece_limit')
+        record = library.load(self.root / self.index()[0]['file'])
+        self.assertEqual((record.meta['seed'], record.meta['piece_set']), (88, '4d'))
+        self.assertEqual(len(list(library.replay(record))), 1)
 
     def test_discarded_and_reset_games_are_recorded(self):
         state, _ = play(4102, 5, annotate=False)

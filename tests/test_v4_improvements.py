@@ -715,7 +715,7 @@ class LockstepSelectionTests(TrainerTests):
         import tetris_gpu_simulation as gpu
         states = [game.Game(8800 + i, 'expanded') for i in range(6)]
         for i, state in enumerate(states):
-            state.current = game.PIECE_NAMES[(3 * i) % len(game.PIECE_NAMES)]
+            state.current = v4.neural.NAMES[(3 * i) % len(v4.neural.NAMES)]
         states[4].board = (65535,) * game.AREA  # unpreparable: exercises the partial-batch path
         targets = [1, 1, 1, 1, 15, 1]
         for screening in ('sampled', 'exhaustive'):

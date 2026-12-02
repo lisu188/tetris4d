@@ -33,7 +33,7 @@ SURVIVAL_NAMES = ('holes', 'hole_depth', 'columns_with_holes', 'z_transitions', 
 MOVE_NAMES = ('layers_cleared', 'eroded_cells', 'landing_height', 'target_gain', 'teacher_score_delta')
 EXTRA = v4.SPATIAL_ACTOR_FEATURES + len(SURVIVAL_NAMES) + len(MOVE_NAMES)
 FEATURES = V4_POOLED + EXTRA + neural.CONTEXT
-PIECE_INDEX = {name: index for index, name in enumerate(game.PIECE_NAMES)}
+PIECE_INDEX = {name: index for index, name in enumerate(neural.NAMES)}
 
 
 # Exact board features --------------------------------------------------------------------------
@@ -204,11 +204,11 @@ def state_pooled(masks, targets):
 
 @lru_cache(maxsize=8)
 def _shape_tables(device):
-    rotations = max(len(game.SHAPES[name]) for name in game.PIECE_NAMES)
-    width = max(len(shape.cells) for name in game.PIECE_NAMES for shape in game.SHAPES[name])
-    cells = torch.zeros((len(game.PIECE_NAMES), rotations, width, 4), dtype=torch.int64)
-    present = torch.zeros((len(game.PIECE_NAMES), rotations, width), dtype=torch.bool)
-    for p, name in enumerate(game.PIECE_NAMES):
+    rotations = max(len(game.SHAPES[name]) for name in neural.NAMES)
+    width = max(len(shape.cells) for name in neural.NAMES for shape in game.SHAPES[name])
+    cells = torch.zeros((len(neural.NAMES), rotations, width, 4), dtype=torch.int64)
+    present = torch.zeros((len(neural.NAMES), rotations, width), dtype=torch.bool)
+    for p, name in enumerate(neural.NAMES):
         for r, shape in enumerate(game.SHAPES[name]):
             cells[p, r, :len(shape.cells)] = torch.tensor(shape.cells)
             present[p, r, :len(shape.cells)] = True

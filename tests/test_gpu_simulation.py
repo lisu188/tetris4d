@@ -237,7 +237,7 @@ class CudaPreparationContractTests(unittest.TestCase):
         config = neural.Config(candidates=2048, shortlist=128)
         states = [game.Game(9000 + i, "expanded") for i in range(16)]
         for i, state in enumerate(states):
-            state.current = game.PIECE_NAMES[i % len(game.PIECE_NAMES)]
+            state.current = neural.NAMES[i % len(neural.NAMES)]
         preparer = gpu.GpuPreparer(config)
         first = preparer.prepare_batch(states, [1] * 16)
         snapshots = [{k: v.clone() for k, v in row.items()} for row in first.records]
@@ -281,8 +281,8 @@ class CudaPreparationContractTests(unittest.TestCase):
 
     def test_exhaustive_screening_all_pieces(self):
         config = neural.Config(shortlist=128, screening="exhaustive")
-        states = [game.Game(9300 + i, "expanded") for i in range(len(game.PIECE_NAMES))]
-        for state, piece in zip(states, game.PIECE_NAMES):
+        states = [game.Game(9300 + i, "expanded") for i in range(len(neural.NAMES))]
+        for state, piece in zip(states, neural.NAMES):
             state.current = piece
         self.compare(states, [1] * len(states), config)
 

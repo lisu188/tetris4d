@@ -293,7 +293,21 @@ Gravity acts along negative Z; X, Y and W are horizontal. Pieces rotate in six
 coordinate planes and drop rigidly. A clear requires all 4,096 X/Y/W cells at one
 Z level; higher layers shift down after a clear. There are no independent-cell
 gravity, wall kicks, hold, under-overhang slides or timed-input constraints.
-The expanded piece set has 15 shapes; `--piece-set classic` selects seven.
+The default `expanded` bag has 15 pieces. `--piece-set classic` selects the original seven.
+Choose `discovery` in the piece-set selector or launch with `--piece-set discovery`
+to draw all 20 pieces. Each shuffled bag contains one of each. To try a particular
+shape immediately, open **New pieces → Discovery** and choose **Use** on its card.
+
+| Discovery piece | Cells | Shape |
+| --- | ---: | --- |
+| SAIL | 6 | A square with opposite corners tipped into Z and W. |
+| YOKE | 7 | A three-cell axle with a Y crossbar at one end and separate Z and W prongs at the other. |
+| CLASP | 7 | Two squares in perpendicular planes, XY and ZW, sharing one corner. |
+| KEEL | 10 | A solid cube with a two-cell ridge along one edge in the next W slice. |
+| SWITCHBACK | 7 | A path that turns through Y and Z, doubles back along X, then steps into W. |
+
+The classic, expanded and 4d bags keep their seeded sequences. Saved PyTorch
+policies use those three bags. Human play and the built-in planners support discovery.
 
 The checkout keeps runtime source, tests and fixtures, small validation reports,
 the teacher model. Historical training outputs, demonstrations

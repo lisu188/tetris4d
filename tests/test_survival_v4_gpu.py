@@ -68,7 +68,7 @@ class GpuPreparerSpatialTests(unittest.TestCase):
         config = neural.Config(architecture=ARCHITECTURE, spatial_actor=True)
         states = [game.Game(9300 + i, "expanded") for i in range(12)]
         for i, state in enumerate(states):
-            state.current = game.PIECE_NAMES[i % len(game.PIECE_NAMES)]
+            state.current = neural.NAMES[i % len(neural.NAMES)]
             for _ in range(i):
                 prepared = neural.prepare(state, 1, config)
                 if prepared is None:

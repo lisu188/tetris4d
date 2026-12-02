@@ -597,8 +597,8 @@ static void consider_well_arms(const CrossField *field, const int32_t *shapes,
     }
 }
 
-/* board is the canonical 4096-column bitmask. piece_index follows expanded
-   PieceStream order (I=0, CROSS=13), turn is the number already placed.
+/* board is the canonical 4096-column bitmask. piece_index follows the engine catalogue
+   order (I=0, CROSS=13), turn is the number already placed.
    out: rotation, x, y, w, landing, new holes, newly buried levels, trials. */
 static int cross_wells_impl(const uint16_t *board, const int32_t *shapes, int rotations,
                             int piece_index, uint32_t turn, int budget,
@@ -622,10 +622,10 @@ int t4_cross_wells_weighted(const uint16_t *board, const int32_t *shapes, int ro
 static int cross_wells_impl(const uint16_t *board, const int32_t *shapes, int rotations,
                             int piece_index, uint32_t turn, int budget,
                             const double *weights, int32_t *out) {
-    if (!board || !out || piece_index < 0 || piece_index >= 15 || budget < 0) return -1;
+    if (!board || !out || piece_index < 0 || piece_index >= 20 || budget < 0) return -1;
     int valid = t4_validate_shapes(shapes, rotations);
     if (valid < 0) return valid;
-    /* The expanded pieces have solid, unique columns. The gap count and well
+    /* These policies require solid, unique columns. The gap count and well
        merit both rely on this. Guard the public native entry point as well. */
     for (int r = 0; r < rotations; ++r) {
         const int32_t *shape = shapes + r*SHAPE_STRIDE;

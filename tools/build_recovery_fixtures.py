@@ -22,7 +22,7 @@ def build():
                 and recording.get('phase') == 'training'):
             continue
         state = game.Game(recording['seed'], recording['piece_set'])
-        board, counts, piece_counts = [0] * game.AREA, [0] * game.HEIGHT, {name: 0 for name in game.PIECE_NAMES}
+        board, counts, piece_counts = [0] * game.AREA, [0] * game.HEIGHT, state.piece_counts.copy()
         total = layers = 0
         for row in recording['moves']:
             if row['piece'] != state.current:
