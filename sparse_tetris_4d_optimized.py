@@ -475,7 +475,7 @@ CLASSIC_PIECE_CELLS = {
     'B': ((0, 0, 0, 0), (1, 0, 0, 0), (0, 1, 0, 0), (0, 0, 1, 0)),
     'C': ((0, 0, 0, 0), (1, 0, 0, 0), (1, 1, 0, 0), (1, 1, 1, 0)),
 }
-NEW_PIECE_CELLS = {
+ORIGINAL_4D_PIECE_CELLS = {
     'NOVA': ((0, 0, 0, 0), (1, 0, 0, 0), (0, 1, 0, 0), (0, 0, 1, 0), (0, 0, 0, 1)),
     'STAIR': ((0, 0, 0, 0), (1, 0, 0, 0), (1, 1, 0, 0), (1, 1, 1, 0), (1, 1, 1, 1)),
     'FORK': ((0, 0, 0, 0), (1, 0, 0, 0), (0, 1, 0, 0), (0, 0, 1, 0), (0, 0, 1, 1)),
@@ -488,6 +488,19 @@ NEW_PIECE_CELLS = {
               (0, -1, 0, 0), (0, 0, 1, 0), (0, 0, -1, 0), (0, 0, 0, 1), (0, 0, 0, -1)),
     'HYPER': tuple(itertools.product(range(2), repeat=4)),
 }
+DISCOVERY_PIECE_CELLS = {
+    'SAIL': ((0, 0, 0, 0), (1, 0, 0, 0), (0, 1, 0, 0), (1, 1, 0, 0),
+             (0, 0, 1, 0), (1, 1, 0, 1)),
+    'YOKE': ((0, 0, 0, 0), (1, 0, 0, 0), (2, 0, 0, 0),
+             (0, -1, 0, 0), (0, 1, 0, 0), (2, 0, 1, 0), (2, 0, 0, 1)),
+    'CLASP': ((0, 0, 0, 0), (1, 0, 0, 0), (0, 1, 0, 0), (1, 1, 0, 0),
+              (0, 0, 1, 0), (0, 0, 0, 1), (0, 0, 1, 1)),
+    'KEEL': tuple((x, y, z, 0) for x, y, z in itertools.product(range(2), repeat=3))
+            + ((0, 0, 0, 1), (1, 0, 0, 1)),
+    'SWITCHBACK': ((0, 0, 0, 0), (1, 0, 0, 0), (2, 0, 0, 0), (2, 1, 0, 0),
+                   (2, 1, 1, 0), (1, 1, 1, 0), (1, 1, 1, 1)),
+}
+NEW_PIECE_CELLS = ORIGINAL_4D_PIECE_CELLS | DISCOVERY_PIECE_CELLS
 PIECE_DESCRIPTIONS = {
     'I': 'Straight four-cell bar.', 'O': 'Flat square.', 'T': 'Flat T junction.',
     'L': 'Flat elbow.', 'S': 'Flat zigzag.', 'B': 'Three-axis corner.', 'C': 'Three-axis staircase.',
@@ -499,11 +512,19 @@ PIECE_DESCRIPTIONS = {
     'RING': 'An eight-cell closed cycle spanning all four axes.',
     'CROSS': 'A center with arms in both directions of every axis.',
     'HYPER': 'A solid 2 by 2 by 2 by 2 block of sixteen hypercubes.',
+    'SAIL': 'A square with two opposite corners tipped into Z and W.',
+    'YOKE': 'An axle with a Y crossbar at one end and Z and W prongs at the other.',
+    'CLASP': 'Two square loops, one in XY and one in ZW, share a single corner.',
+    'KEEL': 'A solid cube with one edge extended into W as a two-cell ridge.',
+    'SWITCHBACK': 'A path along X turns through Y and Z, doubles back along X, then steps into W.',
 }
 PIECE_CELLS = {name: normalize(cells) for name, cells in (CLASSIC_PIECE_CELLS | NEW_PIECE_CELLS).items()}
 PIECE_NAMES = tuple(PIECE_CELLS)
 PIECE_SIZES = {name: len(cells) for name, cells in PIECE_CELLS.items()}
-PIECE_SETS = {'classic': tuple(CLASSIC_PIECE_CELLS), 'expanded': PIECE_NAMES, '4d': tuple(NEW_PIECE_CELLS)}
+PIECE_SETS = {'classic': tuple(CLASSIC_PIECE_CELLS),
+              'expanded': tuple(CLASSIC_PIECE_CELLS) + tuple(ORIGINAL_4D_PIECE_CELLS),
+              '4d': tuple(ORIGINAL_4D_PIECE_CELLS), 'discovery': PIECE_NAMES}
+NEURAL_PIECE_SETS = ('classic', 'expanded', '4d')
 SHAPES = {name: rotations(cells) for name, cells in PIECE_CELLS.items()}
 SHAPE_INDEX = {name: {s.cells: i for i, s in enumerate(shapes)} for name, shapes in SHAPES.items()}
 ROTATION_NEXT = {name: tuple(tuple(SHAPE_INDEX[name][rotate_cells(s.cells, p)] for p in range(6)) for s in shapes)
@@ -1477,7 +1498,7 @@ def choose_cross_wells_move(board: Board, piece: str, turn: int,
 
 
 TRAINED_WELLS_MODEL = Path(__file__).resolve().parent / 'models' / 'trained-wells-v2.json'
-_TRAINED_WELLS_WEIGHTS = None
+DISCOVERY_WELLS_MODEL = TRAINED_WELLS_MODEL.with_name('trained-wells-discovery.json')
 
 
 TRAINED_WELLS_FEATURES = 9
@@ -1492,20 +1513,22 @@ def full_wells_weights(weights) -> tuple[float, ...]:
     return weights + (0.0,) * (TRAINED_WELLS_FEATURES - len(weights))
 
 
-def trained_wells_weights() -> tuple[float, ...]:
-    global _TRAINED_WELLS_WEIGHTS
-    if _TRAINED_WELLS_WEIGHTS is None:
-        model = json.loads(TRAINED_WELLS_MODEL.read_text())
-        expected = _TRAINED_WELLS_SCHEMAS.get(model.get('schema'))
-        if expected is None or len(model['weights']) != expected:
-            raise ValueError(f'{TRAINED_WELLS_MODEL} is not a trained-wells-linear model.')
-        _TRAINED_WELLS_WEIGHTS = full_wells_weights(model['weights'])
-    return _TRAINED_WELLS_WEIGHTS
+def load_wells_weights(path: Path) -> tuple[float, ...]:
+    model = json.loads(path.read_text())
+    expected = _TRAINED_WELLS_SCHEMAS.get(model.get('schema'))
+    if expected is None or len(model['weights']) != expected:
+        raise ValueError(f'{path} is not a trained-wells-linear model.')
+    return full_wells_weights(model['weights'])
+
+
+@lru_cache(maxsize=4)
+def trained_wells_weights(piece_set: str = 'expanded') -> tuple[float, ...]:
+    return load_wells_weights(DISCOVERY_WELLS_MODEL if piece_set == 'discovery' else TRAINED_WELLS_MODEL)
 
 
 def choose_trained_wells_move(board: Board, piece: str, turn: int,
                               budget: int = CROSS_WELLS_CANDIDATES,
-                              weights: tuple[float, ...] | None = None) -> Decision | None:
+                              weights: tuple[float, ...] | None = None, *, piece_set: str = 'expanded') -> Decision | None:
     """Score CROSS-well candidates with the learned linear weights."""
     if piece not in SHAPES or type(turn) is not int or turn < 0:
         raise ValueError('Expected a registered piece and a nonnegative turn.')
@@ -1514,7 +1537,7 @@ def choose_trained_wells_move(board: Board, piece: str, turn: int,
     if BACKEND != 'native':
         raise ValueError('Trained wells requires the native backend. Build it with python tools/build_native.py.')
     started = time.perf_counter()
-    vector = _NUMPY.asarray(trained_wells_weights() if weights is None else full_wells_weights(weights),
+    vector = _NUMPY.asarray(trained_wells_weights(piece_set) if weights is None else full_wells_weights(weights),
                             dtype=_NUMPY.float64)
     context = evaluate_board(board)
     shapes = native_shapes(piece)
@@ -1534,8 +1557,12 @@ def choose_trained_wells_move(board: Board, piece: str, turn: int,
                     1, 1, budget, bool(budget and len(shapes) > 1), 'trained-wells')
 
 
-def cross_wells_decision_steps(board: Board, piece: str, turn: int, budget: int, trained: bool = False):
-    decision = (choose_trained_wells_move if trained else choose_cross_wells_move)(board, piece, turn, budget)
+def cross_wells_decision_steps(board: Board, piece: str, turn: int, budget: int, trained: bool = False,
+                              piece_set: str = 'expanded'):
+    if trained:
+        decision = choose_trained_wells_move(board, piece, turn, budget, piece_set=piece_set)
+    else:
+        decision = choose_cross_wells_move(board, piece, turn, budget)
     yield decision.evaluations if decision else 0
     return decision
 
@@ -1725,7 +1752,8 @@ class Game:
         self.last_clear_mask = 0
         self.current, self.next_piece = self.stream.pop(), self.stream.pop()
         self.pieces = self.layers = self.score = self.cells_placed = 0
-        self.piece_counts = {name: 0 for name in PIECE_NAMES}
+        count_names = PIECE_NAMES if self.piece_set == 'discovery' else PIECE_SETS['expanded']
+        self.piece_counts = dict.fromkeys(count_names, 0)
         self.game_over = False
         self.locked_pieces: tuple[LockedPiece, ...] = ()
         self.last_move: Move | None = None
@@ -1737,6 +1765,14 @@ class Game:
         """Read-only native column masks belonging to the current immutable board."""
         cached = self._packed_board
         return cached[1] if cached is not None and cached[0] is self.board else None
+
+    def use_practice_piece(self, name: str) -> None:
+        if name not in SHAPES:
+            raise ValueError('Unknown practice piece.')
+        if _RECORDING is not None:
+            _RECORDING.practice(self, name)
+        self.current = name
+        self.game_over = not has_legal_move(self.board, name)
 
     def commit(self, move: Move) -> None:
         if self.game_over or move.before != self.board or move.piece != self.current:
@@ -1767,7 +1803,7 @@ class Game:
         self.board = move.board
         self.pieces += 1
         self.cells_placed += PIECE_SIZES[move.piece]
-        self.piece_counts[move.piece] += 1
+        self.piece_counts[move.piece] = self.piece_counts.get(move.piece, 0) + 1
         self.layers += move.layers
         self.score += clear_points(move.layers)
         self.last_move = move
@@ -1837,7 +1873,9 @@ PALETTE = {"bg": "#101721", "panel": "#182331", "board": "#080F19", "text": "#F4
 PIECE_COLORS = {"I": "#65D9E8", "O": "#E5C467", "T": "#AF8CE0", "L": "#E5AA70",
                 "S": "#7ACD9A", "B": "#E78286", "C": "#719FE4", "D": "#D69FCE",
                 "NOVA": "#F3D56B", "STAIR": "#8F9EFF", "FORK": "#F4A1CE", "HOOK": "#F49367",
-                "BRIDGE": "#71CDAC", "RING": "#C3A0F3", "CROSS": "#F1738A", "HYPER": "#62D7ED"}
+                "BRIDGE": "#71CDAC", "RING": "#C3A0F3", "CROSS": "#F1738A", "HYPER": "#62D7ED",
+                "SAIL": "#53B8FF", "YOKE": "#C4D765", "CLASP": "#DE80C8", "KEEL": "#63B9AD",
+                "SWITCHBACK": "#F1AD4C"}
 
 
 @lru_cache(maxsize=4096)
@@ -2767,11 +2805,8 @@ class TetrisApp:
         self.reset()
 
     def use_piece(self, name: str) -> None:
-        if name not in SHAPES:
-            raise ValueError('Unknown practice piece.')
+        self.game.use_practice_piece(name)
         self.search = None
-        self.game.current = name
-        self.game.game_over = not has_legal_move(self.game.board, name)
         self.manual_rotation = self.manual_x = self.manual_y = self.manual_w = 0
         self.planned = None
         self.human.set(True)
@@ -2791,35 +2826,38 @@ class TetrisApp:
             return
         window = tk.Toplevel(self.root)
         self.gallery = window
-        window.title('Eight new 4D pieces | Cell centers span all four dimensions')
+        window.title('4D piece gallery')
         window.configure(bg=PALETTE['bg'])
         window.geometry('1080x660')
         window.minsize(960, 580)
         window.transient(self.root)
-        ttk.Label(window, text='NEW 4D PIECES', font=('TkDefaultFont', 18, 'bold'), style='Tetris.TLabel').grid(
-            row=0, column=0, columnspan=4, sticky='w', padx=14, pady=(12, 4))
-        ttk.Label(window, text='All eight are connected and rigid. Each center geometry spans four dimensions. '
-                              'Choose a card to replace the current piece in Human mode.',
-                  style='Muted.Tetris.TLabel', wraplength=1030).grid(row=1, column=0, columnspan=4, sticky='w', padx=14)
-        for column in range(4):
-            window.columnconfigure(column, weight=1, uniform='cards')
-        for row in (2, 3):
-            window.rowconfigure(row, weight=1)
-        for i, name in enumerate(NEW_PIECE_CELLS):
-            card = ttk.Frame(window, style='Tetris.TFrame', padding=8)
-            card.grid(row=2 + i // 4, column=i % 4, sticky='nsew', padx=5, pady=8)
-            card.columnconfigure(0, weight=1)
-            card.rowconfigure(0, weight=1)
-            card.rowconfigure(2, minsize=56)
-            preview = tk.Canvas(card, width=225, height=138, bg=PALETTE['board'], highlightthickness=0)
-            preview.grid(row=0, column=0, sticky='nsew')
-            preview.bind('<Configure>', lambda event, c=preview, n=name: draw_piece_sections(c, n, title='NEW'))
-            ttk.Label(card, text=f'{PIECE_SIZES[name]} cells · {len(SHAPES[name])} orientations',
-                      style='Muted.Tetris.TLabel').grid(row=1, column=0, sticky='w', pady=(4, 0))
-            ttk.Label(card, text=PIECE_DESCRIPTIONS[name], style='Muted.Tetris.TLabel', wraplength=225).grid(
-                row=2, column=0, sticky='w', pady=4)
-            ttk.Button(card, text=f'Use {name}', command=lambda n=name: self.use_piece(n),
-                       style='Tetris.TButton').grid(row=3, column=0, sticky='ew')
+        ttk.Label(window, text='Choose a piece to practice in Human mode.', style='Muted.Tetris.TLabel').pack(
+            anchor='w', padx=14, pady=8)
+        tabs = ttk.Notebook(window)
+        tabs.pack(fill='both', expand=True)
+        for label, pieces, columns in (('Discovery', DISCOVERY_PIECE_CELLS, 3),
+                                       ('Original 4D', ORIGINAL_4D_PIECE_CELLS, 4)):
+            page = ttk.Frame(tabs, style='Tetris.TFrame')
+            tabs.add(page, text=label)
+            for column in range(columns):
+                page.columnconfigure(column, weight=1, uniform='cards')
+            for i, name in enumerate(pieces):
+                row, column = divmod(i, columns)
+                page.rowconfigure(row, weight=1, uniform='rows')
+                card = ttk.Frame(page, style='Tetris.TFrame', padding=8)
+                card.grid(row=row, column=column, sticky='nsew', padx=5, pady=8)
+                card.columnconfigure(0, weight=1)
+                card.rowconfigure(0, weight=1)
+                card.rowconfigure(2, minsize=56)
+                preview = tk.Canvas(card, width=225, height=138, bg=PALETTE['board'], highlightthickness=0)
+                preview.grid(row=0, column=0, sticky='nsew')
+                preview.bind('<Configure>', lambda event, c=preview, n=name: draw_piece_sections(c, n))
+                ttk.Label(card, text=f'{len(SHAPES[name])} orientations',
+                          style='Muted.Tetris.TLabel').grid(row=1, column=0, sticky='w', pady=(4, 0))
+                ttk.Label(card, text=PIECE_DESCRIPTIONS[name], style='Muted.Tetris.TLabel', wraplength=900 // columns).grid(
+                    row=2, column=0, sticky='w', pady=4)
+                ttk.Button(card, text=f'Use {name}', command=lambda n=name: self.use_piece(n),
+                           style='Tetris.TButton').grid(row=3, column=0, sticky='ew')
         window.update_idletasks()
 
     def callback_error(self, kind, value, traceback) -> None:
@@ -2888,11 +2926,17 @@ class TetrisApp:
             self.finish_plan()
         else:
             if self.policy.get() == 'neural':
+                if self.game.piece_set not in NEURAL_PIECE_SETS or self.game.current in DISCOVERY_PIECE_CELLS:
+                    self.planner_blocked = 'Neural checkpoints use the original 15 pieces. Select another planner to play this piece.'
+                    self.running = self.pending_step = False
+                    self.start_button.configure(text='Start')
+                    self.draw(force=True)
+                    return
                 self.search = NEURAL_AGENT.steps(self.game, int(self.target.get()), self.candidates)
             elif self.policy.get() in WELL_POLICIES:
                 self.search = cross_wells_decision_steps(self.game.board, self.game.current,
                                                          self.game.pieces, self.candidates,
-                                                         self.policy.get() == 'trained-wells')
+                                                         self.policy.get() == 'trained-wells', self.game.piece_set)
             elif self.policy.get() in TARGET_POLICIES:
                 self.search = (sustained_decision_steps if self.policy.get() == 'sustained' else hyperlayer_decision_steps)(self.game.board, self.game.current, int(self.target.get()),
                                                         self.candidates, self.game.pieces)
@@ -3207,7 +3251,7 @@ def run_piece_tests() -> dict:
         if not condition:
             raise AssertionError(message)
         checks += 1
-    check(len(NEW_PIECE_CELLS) == 8 and len(PIECE_NAMES) == 15, 'Expanded catalog sizes')
+    check(len(DISCOVERY_PIECE_CELLS) == 5 and len(PIECE_NAMES) == 20, 'Discovery catalog sizes')
     canonical = set()
     for name, cells in PIECE_CELLS.items():
         check(cells_connected(cells), f'{name} must be face-connected')
@@ -3227,6 +3271,12 @@ def run_piece_tests() -> dict:
             bag = tuple(a.pop() for _ in names)
             check(set(bag) == set(names) and len(set(bag)) == len(names), 'One of every selected shape in each bag')
             check(bag == tuple(b.pop() for _ in names), 'Repeatable piece stream')
+    historical_bags = {'classic': 'L T O S C B I',
+                       'expanded': 'C B L T HYPER FORK S STAIR RING CROSS NOVA I HOOK BRIDGE O',
+                       '4d': 'CROSS FORK STAIR RING HOOK HYPER BRIDGE NOVA'}
+    for piece_set, expected in historical_bags.items():
+        stream = PieceStream(41, piece_set)
+        check([stream.pop() for _ in stream.names] == expected.split(), f'Historical seed 41 {piece_set} bag')
     collision_cases = clear_cases = 0
     for name in NEW_PIECE_CELLS:
         for iteration in range(12):
@@ -3287,19 +3337,21 @@ def run_piece_tests() -> dict:
           'Independent double hyperlayer compaction')
     for count in range(HEIGHT + 1):
         check(clear_points(count) >= 0, 'Score supports any board-valid clear count')
-    game = Game(31, '4d')
-    for _ in range(len(NEW_PIECE_CELLS) * 2):
-        decision = choose_move(game.board, game.current, game.next_piece, 2, 2, 256, game.pieces)
-        check(decision is not None, 'New-only autoplay finds a legal move')
-        game.commit(decision.move)
-        check(game.cells_placed == sum(PIECE_SIZES[name] * count for name, count in game.piece_counts.items()),
-              'Counters use actual piece volume')
-        check(sum(mask.bit_count() for mask in game.board) == game.cells_placed - AREA * game.layers,
-              'New-only game conserves cells')
-    check(all(game.piece_counts[name] == 2 for name in NEW_PIECE_CELLS), 'Autoplay receives every new piece twice')
-    check(not any(game.piece_counts[name] for name in CLASSIC_PIECE_CELLS), 'New-only mode excludes classic shapes')
-    game.reset()
-    check(game.cells_placed == game.pieces == 0 and not any(game.piece_counts.values()), 'Reset clears volume counters')
+    for piece_set in ('4d', 'discovery'):
+        game = Game(31, piece_set)
+        names = PIECE_SETS[piece_set]
+        for _ in range(len(names) * 2):
+            decision = choose_move(game.board, game.current, game.next_piece, 2, 2, 256, game.pieces)
+            check(decision is not None, f'{piece_set} autoplay finds a legal move')
+            game.commit(decision.move)
+            check(game.cells_placed == sum(PIECE_SIZES[name] * count for name, count in game.piece_counts.items()),
+                  'Counters use actual piece volume')
+            check(sum(mask.bit_count() for mask in game.board) == game.cells_placed - AREA * game.layers,
+                  'Game conserves cells')
+        check(all(count == (2 if name in names else 0) for name, count in game.piece_counts.items()),
+              f'{piece_set} autoplay draws only the selected pieces, twice each')
+        game.reset()
+        check(game.cells_placed == game.pieces == 0 and not any(game.piece_counts.values()), 'Reset clears volume counters')
     return {'passed': True, 'assertions': checks, 'new_pieces': len(NEW_PIECE_CELLS),
             'catalog_has_no_rotation_duplicates': True, 'all_new_shapes_affine_dimension': 4,
             'independent_new_piece_drop_cases': collision_cases, 'new_piece_hyperlayer_clear_cases': clear_cases + 1,
@@ -3462,6 +3514,8 @@ def run_game(seed: int, pieces: int, depth: int, beam: int, candidates: int, pol
              piece_set: str = 'expanded', target: int = 1, stop_after_clear: bool = False) -> dict:
     if policy not in ('network', 'random', 'hyperlayer', 'sustained', 'neural') + WELL_POLICIES:
         raise ValueError('Unknown policy.')
+    if policy == 'neural' and piece_set not in NEURAL_PIECE_SETS:
+        raise ValueError('Neural checkpoints support the classic, expanded and 4d piece sets.')
     target_layer_status(EMPTY_BOARD, target)
     game, timings = Game(seed, piece_set), []
     first_clear = None
@@ -3480,7 +3534,8 @@ def run_game(seed: int, pieces: int, depth: int, beam: int, candidates: int, pol
             elif policy == 'cross-wells':
                 decision = choose_cross_wells_move(game.board, game.current, game.pieces, candidates)
             elif policy == 'trained-wells':
-                decision = choose_trained_wells_move(game.board, game.current, game.pieces, candidates)
+                decision = choose_trained_wells_move(game.board, game.current, game.pieces, candidates,
+                                                     piece_set=game.piece_set)
             elif policy in TARGET_POLICIES:
                 decision = (choose_sustained_move if policy == 'sustained' else choose_hyperlayer_move)(game.board, game.current, active_target, candidates, game.pieces)
             else:
@@ -3626,7 +3681,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument('--stop-after-clear', action='store_true', help='Pause autoplay or stop benchmarks after the first clear; disabled by default.')
     parser.add_argument('--seed', type=int, default=7)
     parser.add_argument('--piece-set', choices=tuple(PIECE_SETS), default='expanded',
-                        help='expanded: all 15 pieces; classic: original 7; 4d: only the 8 new shapes.')
+                        help='expanded: original 15; classic: original 7; 4d: original eight 4D shapes; discovery: all 20.')
     parser.add_argument('--depth', type=int, choices=(1, 2), default=2)
     parser.add_argument('--beam', type=int, default=DEFAULT_BEAM)
     parser.add_argument('--candidates', type=int,
@@ -3661,6 +3716,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         else:
             load_checkpoint(args.weights)
         if args.neural_checkpoint is not None:
+            if args.piece_set not in NEURAL_PIECE_SETS:
+                raise ValueError('Neural checkpoints support the classic, expanded and 4d piece sets.')
             try:
                 from tetris_neural import NeuralAgent
             except ImportError as error:

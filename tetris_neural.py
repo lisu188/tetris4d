@@ -33,7 +33,8 @@ CANDIDATE_FIELDS = frozenset(('features', 'indices', 'column_mask', 'valid', 'te
 AFTERSTATE_TD_ARCHITECTURES = ('survival-afterstate-td', 'survival-actor-regularized-td')
 SPATIAL_ARCHITECTURES = ('survival-spatial-v4', 'survival-afterstate-v5', *AFTERSTATE_TD_ARCHITECTURES)
 FEATURE_ARCHITECTURES = ('survival-feature-v3', *SPATIAL_ARCHITECTURES)
-NAMES = tuple(game.PIECE_NAMES)
+# These names occupy the fixed current, preview and bag slots in saved checkpoints.
+NAMES = game.PIECE_SETS['expanded']
 
 
 @dataclass(frozen=True)
@@ -134,6 +135,8 @@ def fingerprint() -> str:
 
 
 def state_context(state, target: int, context=None) -> np.ndarray:
+    if state.piece_set not in game.NEURAL_PIECE_SETS:
+        raise ValueError(f'Neural checkpoints do not encode the {state.piece_set} piece set.')
     if context is None:
         context = game.evaluate_board(state.board)
     names = game.PIECE_SETS[state.piece_set]
@@ -980,7 +983,7 @@ def main(argv=None):
     test.add_argument('--checkpoint', type=Path, required=True)
     test.add_argument('--seeds', nargs='+', type=int, default=[70001, 70002, 70003, 70004])
     test.add_argument('--pieces', type=int, default=16000)
-    test.add_argument('--piece-set', choices=tuple(game.PIECE_SETS), default='expanded')
+    test.add_argument('--piece-set', choices=game.NEURAL_PIECE_SETS, default='expanded')
     test.add_argument('--output', type=Path, default=Path('neural-evaluation.json'))
     test.add_argument('--device', choices=('auto', 'cpu', 'cuda'), default='auto')
     quick = sub.add_parser('smoke')

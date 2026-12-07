@@ -162,7 +162,7 @@ class GameLibrary:
 
 class _Log:
     """Per-game placement log kept on the engine Game object."""
-    __slots__ = ('moves', 'update', 'behavior', 'behaviors', 'pending', 'meta', 'done', 'ignore', '__weakref__')
+    __slots__ = ('moves', 'update', 'behavior', 'behaviors', 'pending', 'practice_draws', 'meta', 'done', 'ignore', '__weakref__')
 
     def __init__(self):
         self.moves = bytearray()
@@ -170,6 +170,7 @@ class _Log:
         self.behavior = bytearray()
         self.behaviors = []
         self.pending = None
+        self.practice_draws = {}
         self.meta = {}
         self.done = False
         self.ignore = False
@@ -256,7 +257,23 @@ def start(game):
         meta, ignored = log.meta, log.ignore
         game._library_log = _Log()
         game._library_log.meta, game._library_log.ignore = meta, ignored
+    game._library_log.meta.update(seed=int(game.seed), piece_set=game.piece_set)
     _live.add(game)
+
+
+def practice(game, piece):
+    """Remember the seeded draw displaced by a manual selection at this turn."""
+    if _library is None:
+        return
+    log = _log(game, create=True)
+    if log.ignore:
+        return
+    index = len(log.update)
+    drawn = log.practice_draws.get(index, game.current)
+    if piece == drawn:
+        log.practice_draws.pop(index, None)
+    else:
+        log.practice_draws[index] = drawn
 
 
 def moved(game, move):
@@ -295,13 +312,17 @@ def finish(game, stop_reason=None, **meta):
         return None
     engine = _engine_module()
     try:
+        practice = {str(i): drawn for i, drawn in log.practice_draws.items() if i < len(log.update)}
+        piece_set = log.meta.get('piece_set', game.piece_set)
         record = {**_context, **{k: v for k, v in log.meta.items() if k != 'default_behavior'}, **meta,
-                  'seed': int(game.seed), 'piece_set': game.piece_set,
-                  'pieces_sha256': engine_fingerprint(engine), 'engine_file': Path(engine.__file__).name,
+                  'seed': log.meta.get('seed', int(game.seed)), 'piece_set': piece_set,
+                  'pieces_sha256': engine_fingerprint(engine, piece_set, practice=bool(practice)), 'engine_file': Path(engine.__file__).name,
                   'game_over': bool(game.game_over), 'stop_reason': stop_reason or ('top_out' if game.game_over else 'unknown'),
                   'final_board_sha256': _board_sha256(game.board), 'hyperlayers': int(game.layers),
                   'score': int(game.score), 'behaviors': list(log.behaviors),
                   'recorded_utc': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime()), 'process_id': os.getpid()}
+        if practice:
+            record['practice_draws'] = practice
         moves = np.frombuffer(bytes(log.moves), dtype=np.uint8).reshape(-1, len(_COLUMNS))
         return library.store(record, moves, np.asarray(log.update, dtype=np.int32),
                              np.frombuffer(bytes(log.behavior), dtype=np.uint8))
@@ -328,15 +349,20 @@ def released(game):
 _FINGERPRINTS = {}
 
 
-def engine_fingerprint(engine=None):
+def engine_fingerprint(engine=None, piece_set='expanded', *, practice=False):
     engine = engine or _engine_module()
-    if id(engine) in _FINGERPRINTS:
-        return _FINGERPRINTS[id(engine)]
-    catalogue = {name: [sorted(shape.cells) for shape in engine.SHAPES[name]] for name in engine.PIECE_NAMES}
-    payload = json.dumps({'names': list(engine.PIECE_NAMES), 'sets': {k: list(v) for k, v in engine.PIECE_SETS.items()},
-                          'shapes': catalogue}, sort_keys=True).encode()
-    _FINGERPRINTS[id(engine)] = hashlib.sha256(payload).hexdigest()
-    return _FINGERPRINTS[id(engine)]
+    # Existing recordings hash all three original bags together. Keep those IDs stable.
+    original_sets = ('classic', 'expanded', '4d')
+    original = piece_set in original_sets and not practice
+    key = (engine, original)
+    if key not in _FINGERPRINTS:
+        sets = original_sets if original else engine.PIECE_SETS
+        names = engine.PIECE_SETS['expanded'] if original else engine.PIECE_NAMES
+        catalogue = {name: [sorted(shape.cells) for shape in engine.SHAPES[name]] for name in names}
+        payload = json.dumps({'names': names, 'sets': {k: engine.PIECE_SETS[k] for k in sets},
+                              'shapes': catalogue}, sort_keys=True).encode()
+        _FINGERPRINTS[key] = hashlib.sha256(payload).hexdigest()
+    return _FINGERPRINTS[key]
 
 
 import atexit  # noqa: E402  (registered after definitions)
@@ -400,13 +426,18 @@ def replay(record: GameRecord, verify=True):
     itself is never re-recorded.
     """
     engine = _engine_module()
-    if record.meta.get('pieces_sha256') != engine_fingerprint(engine):
+    practice = dict(record.meta.get('practice_draws', {}))
+    if record.meta.get('pieces_sha256') != engine_fingerprint(engine, record.meta['piece_set'], practice=bool(practice)):
         raise ValueError('Recorded piece catalogue differs from this engine')
     state = engine.Game(int(record.meta['seed']), record.meta['piece_set'])
     ignore(state)
     names = engine.PIECE_NAMES
     for index, row in enumerate(record.moves):
         piece = names[int(row[0])]
+        if practice and str(index) in practice:
+            if practice.pop(str(index)) != state.current or piece == state.current:
+                raise ValueError(f'Placement {index}: practice substitution differs from the seeded draw')
+            state.use_practice_piece(piece)
         if piece != state.current:
             raise ValueError(f'Placement {index}: recorded piece {piece} but stream gives {state.current}')
         move = engine.make_move(state.board, piece, int(row[1]), int(row[2]), int(row[3]), int(row[5]))
@@ -414,6 +445,8 @@ def replay(record: GameRecord, verify=True):
             raise ValueError(f'Placement {index} does not replay on this engine')
         yield state, move, row
         state.commit(move)
+    if practice:
+        raise ValueError('Practice substitutions extend beyond the recording')
     if verify and _board_sha256(state.board) != record.meta['final_board_sha256']:
         raise ValueError('Replayed final board differs from the recording')
 
@@ -447,7 +480,7 @@ def import_legacy(path, library=None):
         log.behavior.append(log.code(row.get('behavior')))
         state.commit(move)
     context = data.get('run_context') or {}
-    meta = {'seed': int(data['seed']), 'piece_set': data['piece_set'], 'pieces_sha256': engine_fingerprint(engine),
+    meta = {'seed': int(data['seed']), 'piece_set': data['piece_set'], 'pieces_sha256': engine_fingerprint(engine, data['piece_set']),
             'engine_file': Path(engine.__file__).name, 'game_over': bool(state.game_over),
             'stop_reason': data.get('stop_reason') or ('top_out' if state.game_over else 'unknown'),
             'final_board_sha256': _board_sha256(state.board), 'hyperlayers': int(state.layers),

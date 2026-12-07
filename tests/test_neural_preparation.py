@@ -53,7 +53,7 @@ class PreparationTests(unittest.TestCase):
 
     def test_all_pieces_and_clear_features_match_scalar_contract(self):
         config = neural.Config(candidates=129, shortlist=64)
-        for name in game.PIECE_NAMES:
+        for name in neural.NAMES:
             state = game.Game(314)
             state.current = name
             self.compare(state, 1, config)
@@ -61,6 +61,12 @@ class PreparationTests(unittest.TestCase):
         state.current = 'I'
         state.board = (0,) + (2,) * (game.AREA - 1)
         self.compare(state, 1, config)
+
+    def test_historical_checkpoint_catalogue_and_context(self):
+        self.assertEqual(neural.fingerprint(), '4b5df21cda6c496cfec0378f59a141f0ba6f2b4d0517845accabb032b014a3db')
+        self.assertEqual(neural.state_context(game.Game(314), 1).shape, (82,))
+        with self.assertRaisesRegex(ValueError, 'discovery'):
+            neural.state_context(game.Game(314, 'discovery'), 1)
 
     def test_unprotected_buried_target_preserves_scalar_gap_features(self):
         state = game.Game(171)

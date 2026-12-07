@@ -282,7 +282,7 @@ def main(argv=None):
     test.add_argument('--action-seeds', nargs='+', type=int, default=[101, 102, 103])
     test.add_argument('--modes', nargs='+', choices=('greedy', 'sampled'), default=['greedy', 'sampled'])
     test.add_argument('--pieces', type=int, default=32000)
-    test.add_argument('--piece-set', choices=tuple(game.PIECE_SETS), default='expanded')
+    test.add_argument('--piece-set', choices=game.NEURAL_PIECE_SETS, default='expanded')
     test.add_argument('--device', choices=('auto', 'cuda', 'cpu'), default='auto')
     test.add_argument('--backend', choices=('auto', 'native', 'numpy', 'python'), default='auto')
     test.add_argument('--weights', type=Path, default=ROOT / 'models/trained-sigmoid.json')

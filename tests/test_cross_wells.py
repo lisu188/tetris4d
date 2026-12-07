@@ -49,6 +49,16 @@ class CrossWellsTests(unittest.TestCase):
         self.assertEqual(hashlib.sha256(struct.pack('<4096H', *state.board)).hexdigest(),
                          'e8e91fe39db6944bf639f39f6a177d1906c36b82bd6e91e14d9eab2055a15f91')
 
+    def test_discovery_pieces_have_legal_moves_with_both_well_planners(self):
+        game.configure_backend('native')
+        for piece in game.DISCOVERY_PIECE_CELLS:
+            for choose in (game.choose_cross_wells_move, game.choose_trained_wells_move):
+                with self.subTest(piece=piece, planner=choose.__name__):
+                    move = choose(game.EMPTY_BOARD, piece, 0, budget=64).move
+                    c = move.candidate
+                    self.assertEqual((move.board, move.layers, c.z),
+                                     game.reference_drop(game.EMPTY_BOARD, piece, c.rotation, c.x, c.y, c.w))
+
     def test_only_cross_socket_at_ceiling_and_physical_top_out(self):
         game.configure_backend('native')
         ceiling = 1 << (game.HEIGHT - 1)

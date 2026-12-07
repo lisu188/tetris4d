@@ -81,7 +81,7 @@ class CrossDeadlineTests(unittest.TestCase):
             self.assertEqual(capacities[piece], maximum, piece)
 
     def test_healthy_drop_uses_only_public_piece_counts_and_visible_piece(self):
-        counts = dict.fromkeys(game.PIECE_NAMES, 0)
+        counts = dict.fromkeys(game.PIECE_SETS['expanded'], 0)
         report = deadline.analyze_drop(game.EMPTY_BOARD, counts, 'I', 'CROSS', 0, 0, 0, 0)
         self.assertGreater(report['cross_after'], 0)
         self.assertNotIn('forced_loss_probability_lower_bound', report)

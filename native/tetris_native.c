@@ -597,9 +597,11 @@ static void consider_well_arms(const CrossField *field, const int32_t *shapes,
     }
 }
 
-/* board is the canonical 4096-column bitmask. piece_index follows expanded
-   PieceStream order (I=0, CROSS=13), turn is the number already placed.
+/* board is the canonical 4096-column bitmask. piece_index follows the engine catalogue
+   order (I=0, CROSS=13), turn is the number already placed.
    out: rotation, x, y, w, landing, new holes, newly buried levels, trials. */
+#define WELLS_CATALOG_SIZE 20
+
 static int cross_wells_impl(const uint16_t *board, const int32_t *shapes, int rotations,
                             int piece_index, uint32_t turn, int budget,
                             const double *weights, int32_t *out);
@@ -622,10 +624,10 @@ int t4_cross_wells_weighted(const uint16_t *board, const int32_t *shapes, int ro
 static int cross_wells_impl(const uint16_t *board, const int32_t *shapes, int rotations,
                             int piece_index, uint32_t turn, int budget,
                             const double *weights, int32_t *out) {
-    if (!board || !out || piece_index < 0 || piece_index >= 15 || budget < 0) return -1;
+    if (!board || !out || piece_index < 0 || piece_index >= WELLS_CATALOG_SIZE || budget < 0) return -1;
     int valid = t4_validate_shapes(shapes, rotations);
     if (valid < 0) return valid;
-    /* The expanded pieces have solid, unique columns. The gap count and well
+    /* These policies require solid, unique columns. The gap count and well
        merit both rely on this. Guard the public native entry point as well. */
     for (int r = 0; r < rotations; ++r) {
         const int32_t *shape = shapes + r*SHAPE_STRIDE;
@@ -688,27 +690,28 @@ static int cross_wells_impl(const uint16_t *board, const int32_t *shapes, int ro
 
 /* Play the trained-wells policy over a fixed piece sequence without leaving C.
    board: 4096 column masks in engine order, updated in place.
-   shapes: the expanded pieces' shape records back to back; piece p uses
+   shapes: shape records for catalog_size pieces in engine catalog order; piece p uses
    shape_count[p] records starting at record shape_offset[p].
-   pieces: expanded piece index of each placement; turn0 is the number of
+   pieces: catalog index of each placement; turn0 is the number of
    placements already made, so the policy sees the same turn as in Python.
    moves: 7 bytes per placement (piece, rotation, x, y, w, landing z, cleared
    layers). Returns the placements made; fewer than n means the next piece had
    no legal move (physical top-out). Negative values report invalid input. */
-int t4_play_trained_wells(uint16_t *board, const int32_t *shapes, const int32_t *shape_offset,
-                          const int32_t *shape_count, const uint8_t *pieces, int n,
-                          uint32_t turn0, int budget, const double *weights, uint8_t *moves) {
+int t4_play_trained_wells_catalog(int catalog_size, uint16_t *board, const int32_t *shapes,
+                                  const int32_t *shape_offset, const int32_t *shape_count,
+                                  const uint8_t *pieces, int n, uint32_t turn0, int budget,
+                                  const double *weights, uint8_t *moves) {
     if (!board || !shapes || !shape_offset || !shape_count || !pieces || !moves || !weights
-            || n < 0 || budget < 0) return -1;
+            || catalog_size < 1 || catalog_size > WELLS_CATALOG_SIZE || n < 0 || budget < 0) return -1;
     for (int i = 0; i < WELL_FEATURES; ++i) if (!isfinite(weights[i])) return -1;
-    for (int p = 0; p < 15; ++p) {
+    for (int t = 0; t < n; ++t) if (pieces[t] >= catalog_size) return -8;
+    for (int p = 0; p < catalog_size; ++p) {
         if (shape_count[p] < 1 || shape_count[p] > 255 || shape_offset[p] < 0) return -2;
         int valid = t4_validate_shapes(shapes + (size_t)shape_offset[p]*SHAPE_STRIDE, shape_count[p]);
         if (valid < 0) return valid;
     }
     for (int t = 0; t < n; ++t) {
         int piece = pieces[t];
-        if (piece >= 15) return -8;
         const int32_t *rotations = shapes + (size_t)shape_offset[piece]*SHAPE_STRIDE;
         int32_t out[8];
         int found = cross_wells_impl(board, rotations, shape_count[piece], piece, turn0 + (uint32_t)t,
@@ -740,4 +743,12 @@ int t4_play_trained_wells(uint16_t *board, const int32_t *shapes, const int32_t 
         record[6] = (uint8_t)__builtin_popcount(full);
     }
     return n;
+}
+
+/* Original ABI: callers supply fifteen entries for the expanded catalog. */
+int t4_play_trained_wells(uint16_t *board, const int32_t *shapes, const int32_t *shape_offset,
+                          const int32_t *shape_count, const uint8_t *pieces, int n,
+                          uint32_t turn0, int budget, const double *weights, uint8_t *moves) {
+    return t4_play_trained_wells_catalog(15, board, shapes, shape_offset, shape_count, pieces,
+                                         n, turn0, budget, weights, moves);
 }

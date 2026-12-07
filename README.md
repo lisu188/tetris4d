@@ -159,11 +159,40 @@ million placements and was still alive when its time budget ran out.
 from a saved window. `tools/compare_wells_models.py` runs paired comparisons.
 [Version 2 training, comparison and lifetime record](validation/trained-wells-v2.json).
 
-`--policy trained-wells` in the benchmark CLI and the GUI now uses
-`models/trained-wells-v2.json`. Each v2 placement costs about 28% more than a v1
+The benchmark CLI and GUI use `models/trained-wells-v2.json` for `trained-wells`
+on the classic, expanded and 4d bags. Each v2 placement costs about 28% more than a v1
 placement. The 1,000,000- and 10,000,000-placement results above belong to the
 v1 model, `models/trained-wells.json`, which `tools/verify_trained_wells.py`
 still plays by default. Pass `--model models/trained-wells-v2.json` to verify v2.
+
+### Training on the 20-piece discovery bag
+
+The discovery bag draws SAIL, YOKE, CLASP, KEEL and SWITCHBACK alongside the
+original 15 pieces. Its scorer uses the same nine placement features and the
+same 1,536-candidate search budget as v2. The fine-tuning tool accepts
+`--piece-set discovery --objective survival` to rank candidates by how many
+pieces they place before top-out or the game cap.
+
+Starting from v2, six generations of cross-entropy training played 288 games
+on 24 discovery seeds, totaling 26,096,150 placements. Each generation scored
+12 weight vectors on four fresh seeds with a 120,000-placement cap. Checkpoint
+selection used 12 separate development seeds.
+
+On 12 further seeds, the selected weights reached the 100,000-placement cap in
+every game with a legal next move. V2 topped out on all 12 and averaged 39,783
+placements. On a separate seed with a one-million-placement cap, the discovery
+scorer topped out at 504,026 placements and v2 at 51,606. Both ended on a CROSS
+with no legal landing. An earlier fit that optimized board congestion averaged 41,949
+placements on its own holdout, below v2's 43,604 on those same seeds.
+The [training and evaluation record](validation/trained-wells-discovery.json)
+includes the per-seed results, model hashes and reproduction commands.
+
+Build the native scorer and launch the discovery game with these commands.
+
+```bash
+.venv/bin/python tools/build_native.py
+.venv/bin/python sparse_tetris_4d_optimized.py --policy trained-wells --piece-set discovery
+```
 
 ## Train for survival
 
@@ -293,7 +322,21 @@ Gravity acts along negative Z; X, Y and W are horizontal. Pieces rotate in six
 coordinate planes and drop rigidly. A clear requires all 4,096 X/Y/W cells at one
 Z level; higher layers shift down after a clear. There are no independent-cell
 gravity, wall kicks, hold, under-overhang slides or timed-input constraints.
-The expanded piece set has 15 shapes; `--piece-set classic` selects seven.
+The default `expanded` bag has 15 pieces. `--piece-set classic` selects the original seven.
+Choose `discovery` in the piece-set selector or launch with `--piece-set discovery`
+to draw all 20 pieces. Each shuffled bag contains one of each. To try a particular
+shape immediately, open **New pieces → Discovery** and choose **Use** on its card.
+
+| Discovery piece | Cells | Shape |
+| --- | ---: | --- |
+| SAIL | 6 | A square with opposite corners tipped into Z and W. |
+| YOKE | 7 | A three-cell axle with a Y crossbar at one end and separate Z and W prongs at the other. |
+| CLASP | 7 | Two squares in perpendicular planes, XY and ZW, sharing one corner. |
+| KEEL | 10 | A solid cube with a two-cell ridge along one edge in the next W slice. |
+| SWITCHBACK | 7 | A path that turns through Y and Z, doubles back along X, then steps into W. |
+
+The classic, expanded and 4d bags keep their seeded sequences. Saved PyTorch
+policies use those three bags. Human play and the built-in planners support discovery.
 
 The checkout keeps runtime source, tests and fixtures, small validation reports,
 the teacher model. Historical training outputs, demonstrations

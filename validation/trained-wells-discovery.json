@@ -1,0 +1,1359 @@
+{
+  "piece_set": "discovery",
+  "candidate_budget": 1536,
+  "baseline": {
+    "path": "models/trained-wells-v2.json",
+    "sha256": "6d6a39e625521dd0ffbe6a1dda8af97543b813933d4d07497dad668a782d67a1"
+  },
+  "validation_unit": "One independent seeded game per model. The same seed gives both models identical pieces in the same order.",
+  "acceptance_rule": "No additional physical top-outs and higher total capped placements, or equal total capped placements and lower mean congestion cost. Only the frozen candidate was evaluated.",
+  "attempts": {
+    "occupancy_cem": {
+      "piece_set": "discovery",
+      "candidate_budget": 1536,
+      "models": {
+        "v2": {
+          "path": "models/trained-wells-v2.json",
+          "sha256": "6d6a39e625521dd0ffbe6a1dda8af97543b813933d4d07497dad668a782d67a1"
+        },
+        "discovery": {
+          "sha256": "1e6e23b8247a949d749bb18cda07137041dd692b0d2ab10e4c3052552482da5c",
+          "checkpoint": {
+            "schema": "trained-wells-linear-v2",
+            "feature_names": [
+              "new_levels",
+              "new_holes",
+              "covers_ready",
+              "well_benefit",
+              "height_cost",
+              "roughness",
+              "high",
+              "completed_levels",
+              "completion_urgency"
+            ],
+            "weights": [
+              721.7129117531462,
+              71.34598120882451,
+              2.974830768032303,
+              0.24601543591924785,
+              -0.0075257738838713124,
+              0.25484073619862635,
+              1.0990897486310887,
+              2.24510651225168,
+              -123.77255743494595
+            ],
+            "theta": [
+              2.424925030397624,
+              2.1156618761875507,
+              0.6034856855259466,
+              1.0681524522953605,
+              -0.2317359386484746,
+              1.0798633138803038,
+              0.956763046827211,
+              0.07422203762495443,
+              -1.070211888674116
+            ],
+            "parameterization": "sinh",
+            "weight_formula": "w = sinh(3*theta) / scale",
+            "scale": [
+              1.0,
+              4.0,
+              1.0,
+              50.0,
+              100.0,
+              50.0,
+              8.0,
+              0.1,
+              0.1
+            ],
+            "lower_score_is_better": true,
+            "budget": 1536,
+            "training": {
+              "method": "cross-entropy method fine-tuning on long-game occupancy (native loop)",
+              "initialization": "theta of trained-wells-v2.json for all 9 supplied features",
+              "initial_model_sha256": "6d6a39e625521dd0ffbe6a1dda8af97543b813933d4d07497dad668a782d67a1",
+              "piece_set": "discovery",
+              "sample_every": 500,
+              "old_std": 0.13,
+              "new_std": 0.16,
+              "fitness": "-(mean occupancy + 0.5 * peak occupancy) per game, sampled every 500 placements; top-outs penalized",
+              "rng_seed": 20261202,
+              "generations": 7,
+              "population": 9,
+              "elite": 3,
+              "games_per_generation": 2,
+              "placements_per_game": 24000,
+              "train_seed_range": [
+                81020000,
+                81020013
+              ]
+            }
+          },
+          "checkpoint_encoding": "UTF-8 json.dumps(checkpoint, indent=2) followed by a single newline",
+          "path_after_reproduction": "runs/discovery-wells-cem/trained-wells-discovery.json"
+        }
+      },
+      "source_sha256": {
+        "native/tetris_native.c": "85de20d99b5c3edd7f3d9ed0fe6a598fb63cfa0dbf2f3cd55938a22b9c959287",
+        "tools/compare_wells_models.py": "5465b980babf0eeb974c4fb194b37ff04111c86f693484c071738c57149bd124",
+        "tools/finetune_wells_policy.py": "8bb17ca3ca8ecc0f6d231b5bec3e0144f558ecfe45c6f44622459bd18ad09bf6",
+        "tools/verify_trained_wells.py": "8c48f5c327351a3398d0b57427c30a80694aeec86b74cdb9384502b186a5d103"
+      },
+      "training": {
+        "initialization": "All nine v2 theta parameters",
+        "selection": "Final generation elite mean, fixed before held-out evaluation.",
+        "command": ".venv/bin/python -B tools/finetune_wells_policy.py --piece-set discovery --init models/trained-wells-v2.json --output runs/discovery-wells-cem --generations 7 --population 9 --elite 3 --games 2 --placements 24000 --sample 500 --old-std 0.13 --new-std 0.16 --workers 3 --rng-seed 20261202 --train-seed-base 81020000",
+        "generations": 7,
+        "seeds": [
+          81020000,
+          81020001,
+          81020002,
+          81020003,
+          81020004,
+          81020005,
+          81020006,
+          81020007,
+          81020008,
+          81020009,
+          81020010,
+          81020011,
+          81020012,
+          81020013
+        ],
+        "placements": 3023400,
+        "placements_by_piece": {
+          "I": 151170,
+          "O": 151170,
+          "T": 151170,
+          "L": 151170,
+          "S": 151170,
+          "B": 151170,
+          "C": 151170,
+          "NOVA": 151170,
+          "STAIR": 151170,
+          "FORK": 151170,
+          "HOOK": 151170,
+          "BRIDGE": 151170,
+          "RING": 151170,
+          "CROSS": 151170,
+          "HYPER": 151170,
+          "SAIL": 151170,
+          "YOKE": 151170,
+          "CLASP": 151170,
+          "KEEL": 151170,
+          "SWITCHBACK": 151170
+        },
+        "rounds": [
+          {
+            "generation": 0,
+            "seeds": [
+              81020000,
+              81020001
+            ],
+            "top_outs": 0,
+            "best_fitness": -18818.75,
+            "previous_mean_fitness": -23871.083333333332
+          },
+          {
+            "generation": 1,
+            "seeds": [
+              81020002,
+              81020003
+            ],
+            "top_outs": 0,
+            "best_fitness": -20457.0,
+            "previous_mean_fitness": -26542.166666666668
+          },
+          {
+            "generation": 2,
+            "seeds": [
+              81020004,
+              81020005
+            ],
+            "top_outs": 1,
+            "best_fitness": -18503.166666666664,
+            "previous_mean_fitness": -18764.25
+          },
+          {
+            "generation": 3,
+            "seeds": [
+              81020006,
+              81020007
+            ],
+            "top_outs": 0,
+            "best_fitness": -16941.416666666668,
+            "previous_mean_fitness": -20465.833333333332
+          },
+          {
+            "generation": 4,
+            "seeds": [
+              81020008,
+              81020009
+            ],
+            "top_outs": 0,
+            "best_fitness": -18314.833333333332,
+            "previous_mean_fitness": -28248.083333333332
+          },
+          {
+            "generation": 5,
+            "seeds": [
+              81020010,
+              81020011
+            ],
+            "top_outs": 0,
+            "best_fitness": -17488.0,
+            "previous_mean_fitness": -24835.5
+          },
+          {
+            "generation": 6,
+            "seeds": [
+              81020012,
+              81020013
+            ],
+            "top_outs": 0,
+            "best_fitness": -18023.5,
+            "previous_mean_fitness": -18843.0
+          }
+        ],
+        "generation_log_sha256": "9991ff2fafa0604dd140fb6fc6e18a0e1ffbd823de287e4721f18259b2d073e7",
+        "games": 126,
+        "top_outs": 1
+      },
+      "holdout": {
+        "seeds": [
+          82170001,
+          82170002,
+          82170003,
+          82170004,
+          82170005,
+          82170006,
+          82170007,
+          82170008,
+          82170009,
+          82170010,
+          82170011,
+          82170012
+        ],
+        "cap_per_game": 100000,
+        "sample_every": 500,
+        "acceptance_rule": "No additional physical top-outs and higher total capped placements, or equal total capped placements and lower mean congestion cost. Only the frozen candidate was evaluated.",
+        "congestion_cost": "Mean sampled board occupancy plus 0.5 times peak sampled board occupancy, in occupied cells. An early top-out ends the sampling window.",
+        "top_out_check": "No legal landing for the next seeded piece, verified by the engine on the final board.",
+        "command": ".venv/bin/python -B tools/compare_wells_models.py --piece-set discovery --model v2=models/trained-wells-v2.json --model discovery=runs/discovery-wells-cem/trained-wells-discovery.json --seeds 82170001:82170012 --placements 100000 --sample 500 --workers 3 --output /tmp/wells-discovery-compare.json",
+        "models": {
+          "v2": {
+            "placements": 523244,
+            "top_outs": 12,
+            "capped": 0,
+            "mean_capped_placements": 43603.67,
+            "median_capped_placements": 42980.5,
+            "mean_occupancy": 18737.01,
+            "mean_sampled_peak_occupancy": 49893.83,
+            "mean_congestion_cost": 43683.93,
+            "piece_counts": {
+              "I": 26163,
+              "O": 26161,
+              "T": 26164,
+              "L": 26162,
+              "S": 26164,
+              "B": 26164,
+              "C": 26163,
+              "NOVA": 26163,
+              "STAIR": 26162,
+              "FORK": 26163,
+              "HOOK": 26162,
+              "BRIDGE": 26162,
+              "RING": 26161,
+              "CROSS": 26156,
+              "HYPER": 26162,
+              "SAIL": 26163,
+              "YOKE": 26161,
+              "CLASP": 26163,
+              "KEEL": 26163,
+              "SWITCHBACK": 26162
+            },
+            "blockers": {
+              "CROSS": 12
+            }
+          },
+          "discovery": {
+            "placements": 503385,
+            "top_outs": 12,
+            "capped": 0,
+            "mean_capped_placements": 41948.75,
+            "median_capped_placements": 41275.5,
+            "mean_occupancy": 19194.13,
+            "mean_sampled_peak_occupancy": 49285.67,
+            "mean_congestion_cost": 43836.97,
+            "piece_counts": {
+              "I": 25168,
+              "O": 25169,
+              "T": 25169,
+              "L": 25170,
+              "S": 25170,
+              "B": 25171,
+              "C": 25168,
+              "NOVA": 25169,
+              "STAIR": 25170,
+              "FORK": 25169,
+              "HOOK": 25170,
+              "BRIDGE": 25169,
+              "RING": 25171,
+              "CROSS": 25162,
+              "HYPER": 25169,
+              "SAIL": 25168,
+              "YOKE": 25170,
+              "CLASP": 25170,
+              "KEEL": 25171,
+              "SWITCHBACK": 25172
+            },
+            "blockers": {
+              "CROSS": 12
+            }
+          }
+        },
+        "paired": {
+          "longer": 5,
+          "shorter": 7,
+          "tied": 0,
+          "mean_capped_placement_difference": -1654.92,
+          "mean_congestion_cost_difference": 153.04,
+          "candidate_passed": false
+        },
+        "games": [
+          {
+            "seed": 82170001,
+            "v2": {
+              "placements": 37513,
+              "top_out": true,
+              "blocked_piece": "CROSS",
+              "layers": 46,
+              "mean_occupancy": 19204.0,
+              "max_occupancy": 49793,
+              "max_height": 16,
+              "longest_gap_between_clears": 2298,
+              "moves_sha256": "977c9f142e58be4c225a801af9a75b590e3acc0a87bef16e7aafbf0544e80599",
+              "board_sha256": "7de93faaaff3abd0e85a04f2f3484930c513a2f21f876ffb3425abd2103e3208"
+            },
+            "discovery": {
+              "placements": 39449,
+              "top_out": true,
+              "blocked_piece": "CROSS",
+              "layers": 49,
+              "mean_occupancy": 18063.0,
+              "max_occupancy": 49796,
+              "max_height": 16,
+              "longest_gap_between_clears": 1604,
+              "moves_sha256": "e51bdfbee714781fb7e6524e7d20b4fb85f5bfe9005c6441fbd356129976888c",
+              "board_sha256": "2b22847821b3e06a275232debdec12e326e8ce4845851e95aa9312cc879b8ba1"
+            }
+          },
+          {
+            "seed": 82170002,
+            "v2": {
+              "placements": 35346,
+              "top_out": true,
+              "blocked_piece": "CROSS",
+              "layers": 43,
+              "mean_occupancy": 18635.9,
+              "max_occupancy": 48317,
+              "max_height": 16,
+              "longest_gap_between_clears": 1789,
+              "moves_sha256": "eabaeb9352de86b9dba0aec00fb80c31d4bccdd6549c72285b97a7b66a273a02",
+              "board_sha256": "c8e2ba81fa3a3e2bdb002834d6cec62ff16fac568410942fa8221687d7306531"
+            },
+            "discovery": {
+              "placements": 47831,
+              "top_out": true,
+              "blocked_piece": "CROSS",
+              "layers": 62,
+              "mean_occupancy": 17613.6,
+              "max_occupancy": 49771,
+              "max_height": 16,
+              "longest_gap_between_clears": 1713,
+              "moves_sha256": "0ec30bf666ba9e6aa9b48af8e3be014257a9ab860688c7306f0e6047b4e73794",
+              "board_sha256": "575dde77a001015b2f0c7789e6a1825d7ff79620baf6389fdd42f61630424470"
+            }
+          },
+          {
+            "seed": 82170003,
+            "v2": {
+              "placements": 47979,
+              "top_out": true,
+              "blocked_piece": "CROSS",
+              "layers": 62,
+              "mean_occupancy": 16727.4,
+              "max_occupancy": 50712,
+              "max_height": 16,
+              "longest_gap_between_clears": 1697,
+              "moves_sha256": "f39db6c3adff2dd820eb4998858d4167ab60b0e522f2eca289688268c825434c",
+              "board_sha256": "f18e5c27d97f9aa1bfaad379a37de6dcd9da6250e983cdb0ccfb397f3deb28a9"
+            },
+            "discovery": {
+              "placements": 41113,
+              "top_out": true,
+              "blocked_piece": "CROSS",
+              "layers": 52,
+              "mean_occupancy": 18089.6,
+              "max_occupancy": 48078,
+              "max_height": 16,
+              "longest_gap_between_clears": 1563,
+              "moves_sha256": "6b43a0a59a9b6c564d19d617a8030c84ca0bd323572d4bf421290584b4638548",
+              "board_sha256": "32f48d51cf2b4a178032211986ce0d984f062c734a9009afd1d4ab06b5294251"
+            }
+          },
+          {
+            "seed": 82170004,
+            "v2": {
+              "placements": 58962,
+              "top_out": true,
+              "blocked_piece": "CROSS",
+              "layers": 79,
+              "mean_occupancy": 18961.1,
+              "max_occupancy": 50820,
+              "max_height": 16,
+              "longest_gap_between_clears": 2407,
+              "moves_sha256": "0a3d35868e7f613a1368ec6b2e3b99c9f76c0f10d32be0da2f37f2d449929c1b",
+              "board_sha256": "63c3b2ed99566ecd6d7b54fb3cb066c73e8dbc5a727b282e917526e7895d34ef"
+            },
+            "discovery": {
+              "placements": 56270,
+              "top_out": true,
+              "blocked_piece": "CROSS",
+              "layers": 75,
+              "mean_occupancy": 19840.6,
+              "max_occupancy": 50113,
+              "max_height": 16,
+              "longest_gap_between_clears": 2324,
+              "moves_sha256": "1064964a7469dcde6fe243a3c7727d437350e96599bc8acc52ec14101232a615",
+              "board_sha256": "d577c8fce4fa19f55aa6cec5198e6fa6ccd1c621ca3064a8d37bb8ee6f15c569"
+            }
+          },
+          {
+            "seed": 82170005,
+            "v2": {
+              "placements": 35450,
+              "top_out": true,
+              "blocked_piece": "CROSS",
+              "layers": 43,
+              "mean_occupancy": 17952.8,
+              "max_occupancy": 48967,
+              "max_height": 16,
+              "longest_gap_between_clears": 1825,
+              "moves_sha256": "ff817dd79a043366a8525f356ea668ae9d8c1f7a1e57493ad0658afc853b0ea0",
+              "board_sha256": "ebe88911ee0d5ad51fc96c0b5feaa1b9d8bd06c40eca632a1ceaa2a2ebab96ec"
+            },
+            "discovery": {
+              "placements": 40282,
+              "top_out": true,
+              "blocked_piece": "CROSS",
+              "layers": 50,
+              "mean_occupancy": 17593.7,
+              "max_occupancy": 50989,
+              "max_height": 16,
+              "longest_gap_between_clears": 1795,
+              "moves_sha256": "3485b3477b2b4f13b808ad3ce9d8f35564c43464974e8c45aba51245b3e3062d",
+              "board_sha256": "75b03ef45c4a31a7c9330809c0e5c270c8c21e2aedc6754eaba28cd41605d93c"
+            }
+          },
+          {
+            "seed": 82170006,
+            "v2": {
+              "placements": 46059,
+              "top_out": true,
+              "blocked_piece": "CROSS",
+              "layers": 59,
+              "mean_occupancy": 17418.2,
+              "max_occupancy": 50808,
+              "max_height": 16,
+              "longest_gap_between_clears": 2677,
+              "moves_sha256": "f2e327c22964d68414e0d630ce2f293cb1a2d9147a30b56c393b4d6769b05098",
+              "board_sha256": "2873d6721ea49277d6ce14fcfee4868e2f7f6db9836306813d125544b7c90c09"
+            },
+            "discovery": {
+              "placements": 41697,
+              "top_out": true,
+              "blocked_piece": "CROSS",
+              "layers": 53,
+              "mean_occupancy": 18373.6,
+              "max_occupancy": 47684,
+              "max_height": 16,
+              "longest_gap_between_clears": 1932,
+              "moves_sha256": "7cdac0bdffa1ea041843492009b904cb638e7f6f8b040b1f6d911e1396fc0b4c",
+              "board_sha256": "eb63ed525d16078961cd9eebde9c3dbb63100735548c6f8c76a4bb3248e15730"
+            }
+          },
+          {
+            "seed": 82170007,
+            "v2": {
+              "placements": 42027,
+              "top_out": true,
+              "blocked_piece": "CROSS",
+              "layers": 53,
+              "mean_occupancy": 21175.4,
+              "max_occupancy": 49795,
+              "max_height": 16,
+              "longest_gap_between_clears": 2427,
+              "moves_sha256": "5efbbf89011e06a69135daf083a9d391e96a3165715e6983c2c19e8ef7af0e6e",
+              "board_sha256": "8cdbafdff12a64ccfe0c9a67202aefb8317823de05850f0087e469bdfe3d1db8"
+            },
+            "discovery": {
+              "placements": 41438,
+              "top_out": true,
+              "blocked_piece": "CROSS",
+              "layers": 52,
+              "mean_occupancy": 21865.0,
+              "max_occupancy": 50139,
+              "max_height": 16,
+              "longest_gap_between_clears": 2323,
+              "moves_sha256": "3a8d39ac24527600a5bfdbcb27cddde1355a6b3284806e6c8d33d11d790b0acf",
+              "board_sha256": "0d32a8bafa8eb6f0e37a6b27ae2c406e9e2ac78aeb41baef91f8b0e4fde18d19"
+            }
+          },
+          {
+            "seed": 82170008,
+            "v2": {
+              "placements": 43934,
+              "top_out": true,
+              "blocked_piece": "CROSS",
+              "layers": 56,
+              "mean_occupancy": 17658.0,
+              "max_occupancy": 49602,
+              "max_height": 16,
+              "longest_gap_between_clears": 1798,
+              "moves_sha256": "21cd98e2c9dcea4fa4ccb9e330ab90130a96c0f616f1d967d22e5efcac289ab9",
+              "board_sha256": "fff7823227b085e3165b570c6bf4a9a4fea87e2e15e046dc8ac5524cdd658aeb"
+            },
+            "discovery": {
+              "placements": 43149,
+              "top_out": true,
+              "blocked_piece": "CROSS",
+              "layers": 55,
+              "mean_occupancy": 17736.0,
+              "max_occupancy": 48720,
+              "max_height": 16,
+              "longest_gap_between_clears": 2200,
+              "moves_sha256": "93962f5e038a1e98d210ae2741f2823545f8d8a3ed8cbd76f63980a490fc338e",
+              "board_sha256": "a472a610311aedc8be2236a3fb5f70ce7c6810d706f5f1eb6ef48d9c8fc410a0"
+            }
+          },
+          {
+            "seed": 82170009,
+            "v2": {
+              "placements": 48695,
+              "top_out": true,
+              "blocked_piece": "CROSS",
+              "layers": 63,
+              "mean_occupancy": 20553.5,
+              "max_occupancy": 51152,
+              "max_height": 16,
+              "longest_gap_between_clears": 2358,
+              "moves_sha256": "aaaef3f1f7a58d75930c6448bfbea1011f4f37f549c5eb33e276897f225dae39",
+              "board_sha256": "a22fa93fd8e5ea063b647148f60ce8f4aea2af703adbc7816fbb8ee8968e7683"
+            },
+            "discovery": {
+              "placements": 34898,
+              "top_out": true,
+              "blocked_piece": "CROSS",
+              "layers": 42,
+              "mean_occupancy": 22708.3,
+              "max_occupancy": 49570,
+              "max_height": 16,
+              "longest_gap_between_clears": 2274,
+              "moves_sha256": "b13df6635c10ef81ebbf790a336316ce741f6a700e78024a43ec8123e1aecb6f",
+              "board_sha256": "f6114d07159a9f8e6d3788af07bacce27ea9b5a1402d61758fc92f4b32e25dfa"
+            }
+          },
+          {
+            "seed": 82170010,
+            "v2": {
+              "placements": 52860,
+              "top_out": true,
+              "blocked_piece": "CROSS",
+              "layers": 70,
+              "mean_occupancy": 17065.6,
+              "max_occupancy": 48941,
+              "max_height": 16,
+              "longest_gap_between_clears": 1763,
+              "moves_sha256": "fde371f5d40c4a38ca5aebba8757e32c6749234715fcb02bb087ff571fbc765f",
+              "board_sha256": "a3901d778e2c710d050c48bfa308671751b15020c61fed0a28b8d7b784412f4d"
+            },
+            "discovery": {
+              "placements": 37418,
+              "top_out": true,
+              "blocked_piece": "CROSS",
+              "layers": 46,
+              "mean_occupancy": 18079.2,
+              "max_occupancy": 49186,
+              "max_height": 16,
+              "longest_gap_between_clears": 2107,
+              "moves_sha256": "aca8318ff2c268146002b9ca82fec4b8b9f15bb9c3da91dd4332955448af521e",
+              "board_sha256": "c1f46a22dc9f1de5dfa1924dbd93f07cd45b46c9366d18634018bbc0b4490003"
+            }
+          },
+          {
+            "seed": 82170011,
+            "v2": {
+              "placements": 41483,
+              "top_out": true,
+              "blocked_piece": "CROSS",
+              "layers": 52,
+              "mean_occupancy": 17476.3,
+              "max_occupancy": 50422,
+              "max_height": 16,
+              "longest_gap_between_clears": 2224,
+              "moves_sha256": "2df56d1dbfeb65b013ce19f5523438e7fa3bdb1b867d2ff1b037307b081448f2",
+              "board_sha256": "62ded70273aaa4e0fc1bcf00f692e263cbcae56ef4b82384cd2b596846c032f8"
+            },
+            "discovery": {
+              "placements": 42289,
+              "top_out": true,
+              "blocked_piece": "CROSS",
+              "layers": 54,
+              "mean_occupancy": 18303.4,
+              "max_occupancy": 47347,
+              "max_height": 16,
+              "longest_gap_between_clears": 1835,
+              "moves_sha256": "3db43cb26962314d91a1a17083acaab03d563e9c0f53837db2530b4c975b6c2b",
+              "board_sha256": "0cf93c9c0866dca071e812899db65510678fac6d9b68298bc55d9cd8593077ba"
+            }
+          },
+          {
+            "seed": 82170012,
+            "v2": {
+              "placements": 32936,
+              "top_out": true,
+              "blocked_piece": "CROSS",
+              "layers": 39,
+              "mean_occupancy": 22015.9,
+              "max_occupancy": 49397,
+              "max_height": 16,
+              "longest_gap_between_clears": 2646,
+              "moves_sha256": "e44ed5f171d69dd136557d35262a70101d88ff864c3aab918915a324868a2e2e",
+              "board_sha256": "e33fd47434c287cd4565213b3710443755d947d5a8fdd75acc1b732885e56e9f"
+            },
+            "discovery": {
+              "placements": 37551,
+              "top_out": true,
+              "blocked_piece": "CROSS",
+              "layers": 46,
+              "mean_occupancy": 22063.6,
+              "max_occupancy": 50035,
+              "max_height": 16,
+              "longest_gap_between_clears": 2287,
+              "moves_sha256": "bd65a49d7bc533932da8a97c975da3a8436d48ea0474c0e2ec817f8b9ad86a47",
+              "board_sha256": "152c141ea6385d5502385dbf6c4d67ed2346bf7e2f2dbc3b71d8a28026f08bdf"
+            }
+          }
+        ]
+      },
+      "stress": {
+        "seed": 82172001,
+        "cap_per_game": 1000000,
+        "sample_every": 500,
+        "models": {
+          "v2": {
+            "placements": 37558,
+            "top_out": true,
+            "blocked_piece": "CROSS",
+            "layers": 46,
+            "mean_occupancy": 18668.7,
+            "max_occupancy": 50074,
+            "max_height": 16,
+            "longest_gap_between_clears": 1747,
+            "moves_sha256": "25c4e2ef310a632a66741a72a4ca58a080c430be5faeb0d0fd8d3aad5bdaf989",
+            "board_sha256": "3b4bc90fb374948f9a97a8f759a14119aab4e09f84c5f45deeb1c4549f634cbd"
+          },
+          "discovery": {
+            "placements": 40768,
+            "top_out": true,
+            "blocked_piece": "CROSS",
+            "layers": 51,
+            "mean_occupancy": 17805.7,
+            "max_occupancy": 49974,
+            "max_height": 16,
+            "longest_gap_between_clears": 1586,
+            "moves_sha256": "4dca823fcae099637c85a5bceb38945c95bb249171d1843cc3eee2a085105171",
+            "board_sha256": "4981bf61dc666530d0434a604648cb4c10437ac492c7cc3043eebb36f139a297"
+          }
+        },
+        "command": ".venv/bin/python -B tools/compare_wells_models.py --piece-set discovery --model v2=models/trained-wells-v2.json --model discovery=runs/discovery-wells-cem/trained-wells-discovery.json --seeds 82172001:82172001 --placements 1000000 --sample 500 --workers 2 --output /tmp/wells-discovery-stress.json"
+      },
+      "replay": {
+        "seed": 82171001,
+        "cap": 1000,
+        "model": "discovery",
+        "each_piece_placed": 50,
+        "placements_replayed": 1000,
+        "reference_drop_cross_checks": 1000,
+        "board_sha256": "a74eacc8b00fcd6e77bb1cadfad81864e5a6667aa5c912c1960e1e8e78791653",
+        "moves_sha256": "cd840b84ec3783346942c2cdc430aff35c013aab83a440e5da90983267f37319",
+        "layers": 0,
+        "method": "The ordinary Python policy/commit path and batch-native engine produced byte-identical moves. An independent one-step rigid drop regenerated the stream and verified the final board.",
+        "commands": [
+          ".venv/bin/python -B tools/verify_trained_wells.py play --engine python --piece-set discovery --seed 82171001 --cap 1000 --every 250 --model runs/discovery-wells-cem/trained-wells-discovery.json --output /tmp/wells-discovery-python",
+          ".venv/bin/python -B tools/verify_trained_wells.py play --engine native --piece-set discovery --seed 82171001 --cap 1000 --every 250 --model runs/discovery-wells-cem/trained-wells-discovery.json --output /tmp/wells-discovery-native",
+          ".venv/bin/python -B tools/verify_trained_wells.py replay --piece-set discovery --seed 82171001 --output /tmp/wells-discovery-native"
+        ],
+        "extension": {
+          "placements_replayed": 5000,
+          "reference_drop_cross_checks": 2008,
+          "board_sha256": "1de2ecbb0332f2d900003b85032abc3228a2bc993c909de4b7ad60244a665b5f",
+          "moves_sha256": "0bd7bb96c54624328a2a3767d6f88c3d87e613b82513cda5085b9bbc5817ff77",
+          "layers": 5,
+          "each_piece_placed": 250
+        }
+      }
+    },
+    "survival_cem": {
+      "piece_set": "discovery",
+      "candidate_budget": 1536,
+      "models": {
+        "v2": {
+          "path": "models/trained-wells-v2.json",
+          "sha256": "6d6a39e625521dd0ffbe6a1dda8af97543b813933d4d07497dad668a782d67a1"
+        },
+        "discovery": {
+          "path": "models/trained-wells-discovery.json",
+          "sha256": "d8b064e023d762147871522ebfd916c9675827e765af6367d631057d603f1393"
+        }
+      },
+      "source_sha256": {
+        "native/tetris_native.c": "85de20d99b5c3edd7f3d9ed0fe6a598fb63cfa0dbf2f3cd55938a22b9c959287",
+        "tools/compare_wells_models.py": "a3455b0f6c0cf7555018ac3414bd758bbdab9bd25a90c5ab3d3a6da37399a9ad",
+        "tools/finetune_wells_policy.py": "9bf06aa0e71e27089e66568d56254652b9ca9112879329f9d54e63848260c516",
+        "tools/verify_trained_wells.py": "39c95b8bfb611682557fa0505f0f308622f1383909be565f125a7c6f503ecc2d"
+      },
+      "training": {
+        "generation_log_sha256": "fe6f7120b438ead722eb1a1e031f8bc0e0a85b21ce3453b210e4c2b5993119f5",
+        "development": {
+          "distinct_candidates": 9,
+          "games": 108,
+          "criterion": "highest mean capped placements; ties prefer incumbent, then candidate order",
+          "seed_range": [
+            83110000,
+            83110011
+          ],
+          "selected": "g0_best",
+          "selected_mean_capped_placements": 120000.0,
+          "mean_capped_placements_by_candidate": {
+            "incumbent": 41238.583333333336,
+            "g0_mean": 46893.833333333336,
+            "g0_best": 120000.0,
+            "g1_mean": 120000.0,
+            "g1_best": 120000.0,
+            "g2_mean": 120000.0,
+            "g3_mean": 120000.0,
+            "g4_mean": 120000.0,
+            "g5_mean": 120000.0
+          },
+          "source_sha256": "aa2f3cd74c088586789d967b13cc0e7010e0d08dbfac5924d2851d68d1a151cd"
+        },
+        "initialization": "All nine v2 theta parameters",
+        "selection": "Highest mean capped placements on the separate development cohort; tie order starts with the incumbent.",
+        "command": ".venv/bin/python -B tools/finetune_wells_policy.py --piece-set discovery --init models/trained-wells-v2.json --output runs/discovery-wells-survival --objective survival --generations 6 --population 12 --elite 3 --games 4 --placements 120000 --sample 1000 --old-std 0.44 --new-std 0.5 --workers 6 --rng-seed 20261203 --train-seed-base 83010000 --dev-games 12 --dev-seed-base 83110000",
+        "generations": 6,
+        "games": 288,
+        "top_outs": 141,
+        "seeds": [
+          83010000,
+          83010001,
+          83010002,
+          83010003,
+          83010004,
+          83010005,
+          83010006,
+          83010007,
+          83010008,
+          83010009,
+          83010010,
+          83010011,
+          83010012,
+          83010013,
+          83010014,
+          83010015,
+          83010016,
+          83010017,
+          83010018,
+          83010019,
+          83010020,
+          83010021,
+          83010022,
+          83010023
+        ],
+        "placements": 26096150,
+        "placements_by_piece": {
+          "I": 1304814,
+          "O": 1304818,
+          "T": 1304820,
+          "L": 1304811,
+          "S": 1304806,
+          "B": 1304808,
+          "C": 1304810,
+          "NOVA": 1304810,
+          "STAIR": 1304813,
+          "FORK": 1304809,
+          "HOOK": 1304806,
+          "BRIDGE": 1304811,
+          "RING": 1304808,
+          "CROSS": 1304734,
+          "HYPER": 1304812,
+          "SAIL": 1304814,
+          "YOKE": 1304804,
+          "CLASP": 1304811,
+          "KEEL": 1304817,
+          "SWITCHBACK": 1304814
+        },
+        "rounds": [
+          {
+            "generation": 0,
+            "seeds": [
+              83010000,
+              83010001,
+              83010002,
+              83010003
+            ],
+            "top_outs": 45,
+            "best_fitness": 113364.75,
+            "previous_mean_fitness": 41274.75
+          },
+          {
+            "generation": 1,
+            "seeds": [
+              83010004,
+              83010005,
+              83010006,
+              83010007
+            ],
+            "top_outs": 36,
+            "best_fitness": 120000.0,
+            "previous_mean_fitness": 47718.25
+          },
+          {
+            "generation": 2,
+            "seeds": [
+              83010008,
+              83010009,
+              83010010,
+              83010011
+            ],
+            "top_outs": 25,
+            "best_fitness": 120000.0,
+            "previous_mean_fitness": 120000.0
+          },
+          {
+            "generation": 3,
+            "seeds": [
+              83010012,
+              83010013,
+              83010014,
+              83010015
+            ],
+            "top_outs": 13,
+            "best_fitness": 120000.0,
+            "previous_mean_fitness": 120000.0
+          },
+          {
+            "generation": 4,
+            "seeds": [
+              83010016,
+              83010017,
+              83010018,
+              83010019
+            ],
+            "top_outs": 22,
+            "best_fitness": 120000.0,
+            "previous_mean_fitness": 120000.0
+          },
+          {
+            "generation": 5,
+            "seeds": [
+              83010020,
+              83010021,
+              83010022,
+              83010023
+            ],
+            "top_outs": 0,
+            "best_fitness": 120000.0,
+            "previous_mean_fitness": 120000.0
+          }
+        ]
+      },
+      "holdout": {
+        "seeds": [
+          84170001,
+          84170002,
+          84170003,
+          84170004,
+          84170005,
+          84170006,
+          84170007,
+          84170008,
+          84170009,
+          84170010,
+          84170011,
+          84170012
+        ],
+        "cap_per_game": 100000,
+        "sample_every": 500,
+        "acceptance_rule": "No additional physical top-outs and higher total capped placements, or equal total capped placements and lower mean congestion cost. Only the frozen candidate was evaluated.",
+        "congestion_cost": "Mean sampled board occupancy plus 0.5 times peak sampled board occupancy, in occupied cells. An early top-out ends the sampling window.",
+        "top_out_check": "No legal landing for the next seeded piece, verified by the engine on the final board.",
+        "command": ".venv/bin/python -B tools/compare_wells_models.py --piece-set discovery --model v2=models/trained-wells-v2.json --model discovery=models/trained-wells-discovery.json --seeds 84170001:84170012 --placements 100000 --sample 500 --workers 3 --output /tmp/wells-discovery-compare.json",
+        "models": {
+          "v2": {
+            "placements": 477392,
+            "top_outs": 12,
+            "capped": 0,
+            "mean_capped_placements": 39782.67,
+            "median_capped_placements": 39882.0,
+            "mean_occupancy": 20313.04,
+            "mean_sampled_peak_occupancy": 50209.25,
+            "mean_congestion_cost": 45417.67,
+            "piece_counts": {
+              "I": 23869,
+              "O": 23869,
+              "T": 23871,
+              "L": 23870,
+              "S": 23868,
+              "B": 23869,
+              "C": 23872,
+              "NOVA": 23871,
+              "STAIR": 23870,
+              "FORK": 23869,
+              "HOOK": 23869,
+              "BRIDGE": 23870,
+              "RING": 23871,
+              "CROSS": 23864,
+              "HYPER": 23871,
+              "SAIL": 23870,
+              "YOKE": 23869,
+              "CLASP": 23871,
+              "KEEL": 23870,
+              "SWITCHBACK": 23869
+            },
+            "blockers": {
+              "CROSS": 12
+            }
+          },
+          "discovery": {
+            "placements": 1200000,
+            "top_outs": 0,
+            "capped": 12,
+            "mean_capped_placements": 100000,
+            "median_capped_placements": 100000.0,
+            "mean_occupancy": 15309.38,
+            "mean_sampled_peak_occupancy": 20148.08,
+            "mean_congestion_cost": 25383.42,
+            "piece_counts": {
+              "I": 60000,
+              "O": 60000,
+              "T": 60000,
+              "L": 60000,
+              "S": 60000,
+              "B": 60000,
+              "C": 60000,
+              "NOVA": 60000,
+              "STAIR": 60000,
+              "FORK": 60000,
+              "HOOK": 60000,
+              "BRIDGE": 60000,
+              "RING": 60000,
+              "CROSS": 60000,
+              "HYPER": 60000,
+              "SAIL": 60000,
+              "YOKE": 60000,
+              "CLASP": 60000,
+              "KEEL": 60000,
+              "SWITCHBACK": 60000
+            },
+            "blockers": {}
+          }
+        },
+        "paired": {
+          "longer": 12,
+          "shorter": 0,
+          "tied": 0,
+          "mean_capped_placement_difference": 60217.33,
+          "mean_congestion_cost_difference": -20034.24,
+          "candidate_passed": true
+        },
+        "games": [
+          {
+            "seed": 84170001,
+            "v2": {
+              "placements": 35025,
+              "top_out": true,
+              "blocked_piece": "CROSS",
+              "layers": 42,
+              "mean_occupancy": 22934.0,
+              "max_occupancy": 50377,
+              "max_height": 16,
+              "longest_gap_between_clears": 2405,
+              "moves_sha256": "0aa1e8b2a2d50126a1dd35ad588b3d882b3457d1425a4dccc98d20db71fccb52",
+              "board_sha256": "145cc7bd22e704f3c82a9f5dd8c80d092941747ca15fcbb479235c35822ba024"
+            },
+            "discovery": {
+              "placements": 100000,
+              "top_out": false,
+              "blocked_piece": null,
+              "layers": 152,
+              "mean_occupancy": 14078.9,
+              "max_occupancy": 19171,
+              "max_height": 8,
+              "longest_gap_between_clears": 2347,
+              "moves_sha256": "e73d826843d2d3049f6508fe9f1028978e8237a673b448667aa4400116f2019b",
+              "board_sha256": "1f246786c2d9babfb7602319bf04482352d6568180b5350c8645586aefb296c8"
+            }
+          },
+          {
+            "seed": 84170002,
+            "v2": {
+              "placements": 30581,
+              "top_out": true,
+              "blocked_piece": "CROSS",
+              "layers": 35,
+              "mean_occupancy": 18908.6,
+              "max_occupancy": 50839,
+              "max_height": 16,
+              "longest_gap_between_clears": 1858,
+              "moves_sha256": "bcc4bd75da0c18b70fceadcae2cbff3a229ab3002fc17e770972b679bc6adad7",
+              "board_sha256": "482764a49560fc11091591f4e92f517dfae2487a5aed97af77b09c540d9d1b30"
+            },
+            "discovery": {
+              "placements": 100000,
+              "top_out": false,
+              "blocked_piece": null,
+              "layers": 152,
+              "mean_occupancy": 12932.0,
+              "max_occupancy": 18856,
+              "max_height": 7,
+              "longest_gap_between_clears": 2405,
+              "moves_sha256": "9014f74a9c9b8baeaab36958ece0c21d78d8000700b70a8d652d2309459a59ff",
+              "board_sha256": "ee0a4c2b0426ea753b9e65c5e0da5af43d8c296bd28001227eca4caf3d7f988e"
+            }
+          },
+          {
+            "seed": 84170003,
+            "v2": {
+              "placements": 41490,
+              "top_out": true,
+              "blocked_piece": "CROSS",
+              "layers": 52,
+              "mean_occupancy": 21622.3,
+              "max_occupancy": 50475,
+              "max_height": 16,
+              "longest_gap_between_clears": 2276,
+              "moves_sha256": "8bc9b74625438df59a4fb5012d76218686dee00fbaca65ab8bafa31e6d76076c",
+              "board_sha256": "baa07e02783285618756cec24e1bec38cecf690d8a67a6d09e045eed9e2fddbf"
+            },
+            "discovery": {
+              "placements": 100000,
+              "top_out": false,
+              "blocked_piece": null,
+              "layers": 152,
+              "mean_occupancy": 15184.8,
+              "max_occupancy": 19122,
+              "max_height": 8,
+              "longest_gap_between_clears": 2449,
+              "moves_sha256": "f51557094560e0f063a828a9a1aefa72d570339d7ee26dcb6648a61074645efd",
+              "board_sha256": "6c23a43852f3c8919510064deb869e745cc6fff764318cfccfa95d8bb2e4845d"
+            }
+          },
+          {
+            "seed": 84170004,
+            "v2": {
+              "placements": 43984,
+              "top_out": true,
+              "blocked_piece": "CROSS",
+              "layers": 56,
+              "mean_occupancy": 16777.2,
+              "max_occupancy": 49921,
+              "max_height": 16,
+              "longest_gap_between_clears": 1770,
+              "moves_sha256": "7f50bf5af32a6eb071e68f04deaff1ad8b789e3060cfe16c6ecc39be8836db9e",
+              "board_sha256": "34b50a3f185b688bea01dadd4a0e0afddaa966e48da6b659cc239d98d48751a2"
+            },
+            "discovery": {
+              "placements": 100000,
+              "top_out": false,
+              "blocked_piece": null,
+              "layers": 152,
+              "mean_occupancy": 12706.7,
+              "max_occupancy": 17207,
+              "max_height": 8,
+              "longest_gap_between_clears": 1825,
+              "moves_sha256": "b7ee66cfc4943edc33ac83d25de36abda4ef2e5e82b9da4d11e9f3b22a84ec32",
+              "board_sha256": "081fd096a520285ff1f314d2419001b3a960d94789d3b40d1c34dd76ab1302b8"
+            }
+          },
+          {
+            "seed": 84170005,
+            "v2": {
+              "placements": 33008,
+              "top_out": true,
+              "blocked_piece": "CROSS",
+              "layers": 39,
+              "mean_occupancy": 19747.6,
+              "max_occupancy": 49855,
+              "max_height": 16,
+              "longest_gap_between_clears": 1673,
+              "moves_sha256": "4933b12334df1a442b78ae3f26b54df966cfda26db78d2185aea6f013d9587cf",
+              "board_sha256": "174d821e21eb63baca8badf208b3d1e1fe16e3681a611d2d9778d577f44be5ba"
+            },
+            "discovery": {
+              "placements": 100000,
+              "top_out": false,
+              "blocked_piece": null,
+              "layers": 152,
+              "mean_occupancy": 16004.0,
+              "max_occupancy": 19801,
+              "max_height": 8,
+              "longest_gap_between_clears": 2380,
+              "moves_sha256": "ce18921ca6dae1e4a373c2800d143000a8b88cfa65f33fcad59ab01e0e3c4ea0",
+              "board_sha256": "63d28b21f5d403259d2d828645a53f68090da3ce07e837cf649b065da3dbd834"
+            }
+          },
+          {
+            "seed": 84170006,
+            "v2": {
+              "placements": 47030,
+              "top_out": true,
+              "blocked_piece": "CROSS",
+              "layers": 61,
+              "mean_occupancy": 21598.3,
+              "max_occupancy": 48774,
+              "max_height": 16,
+              "longest_gap_between_clears": 2459,
+              "moves_sha256": "86d0af15f92a3b661bb6757c54a9bd81eddabd387b690643ce872867288d2bc1",
+              "board_sha256": "32b197adff13884e9fa02ac3d6f64f9dda95ff99ddf66b8c91504c82b83d2c3c"
+            },
+            "discovery": {
+              "placements": 100000,
+              "top_out": false,
+              "blocked_piece": null,
+              "layers": 152,
+              "mean_occupancy": 14795.7,
+              "max_occupancy": 18807,
+              "max_height": 8,
+              "longest_gap_between_clears": 2312,
+              "moves_sha256": "a4a2a90064028393a171432841d9960990ea346cf52c1a7688f806b776a7fdee",
+              "board_sha256": "ed15352b63b878f342566f55bd20ad037b2b1b34d0a693bf0f3145a398c8429e"
+            }
+          },
+          {
+            "seed": 84170007,
+            "v2": {
+              "placements": 38274,
+              "top_out": true,
+              "blocked_piece": "CROSS",
+              "layers": 47,
+              "mean_occupancy": 21353.2,
+              "max_occupancy": 50532,
+              "max_height": 16,
+              "longest_gap_between_clears": 2605,
+              "moves_sha256": "8a43a383385af55bbab0cd5298b03bd4f829ba832affc009be317a5d5d1c9c41",
+              "board_sha256": "15a72db7cde819a90d62c3ef3fc559ac318f1a23433d8ddf472f64574864f787"
+            },
+            "discovery": {
+              "placements": 100000,
+              "top_out": false,
+              "blocked_piece": null,
+              "layers": 151,
+              "mean_occupancy": 14795.7,
+              "max_occupancy": 19631,
+              "max_height": 8,
+              "longest_gap_between_clears": 2390,
+              "moves_sha256": "5945b71baed7aa372542592854e9ea6e852c8b28fd9480de0cc1f6fdf6021b11",
+              "board_sha256": "470b0990a0ebcc18cb28694936f05f397641df6e2f1cfc6c7aab08a3c279d1e2"
+            }
+          },
+          {
+            "seed": 84170008,
+            "v2": {
+              "placements": 36355,
+              "top_out": true,
+              "blocked_piece": "CROSS",
+              "layers": 44,
+              "mean_occupancy": 23478.7,
+              "max_occupancy": 50624,
+              "max_height": 16,
+              "longest_gap_between_clears": 2468,
+              "moves_sha256": "ff717cd062489479f9f7cab70b5bc86d88a63ef7e4741979b7344c87c96e2349",
+              "board_sha256": "ec3d74ad1c12fd358ec8bbb71e2162637af0a79ec2d83151c0b8fae3403b605f"
+            },
+            "discovery": {
+              "placements": 100000,
+              "top_out": false,
+              "blocked_piece": null,
+              "layers": 148,
+              "mean_occupancy": 18666.4,
+              "max_occupancy": 29713,
+              "max_height": 13,
+              "longest_gap_between_clears": 2437,
+              "moves_sha256": "c17e27c71fc904c896e219e8f91c5999178e1d50d212e200b0bfcd7f03b73d42",
+              "board_sha256": "c220c099c717b9e5ae24f61ece97ac007190989ba371529e4d792a93841876b2"
+            }
+          },
+          {
+            "seed": 84170009,
+            "v2": {
+              "placements": 44100,
+              "top_out": true,
+              "blocked_piece": "CROSS",
+              "layers": 56,
+              "mean_occupancy": 21301.1,
+              "max_occupancy": 50659,
+              "max_height": 16,
+              "longest_gap_between_clears": 2744,
+              "moves_sha256": "8d77c54c4ba7b22a5a692062902ed48a32cf3104de647414aa2eb5d6d9512f07",
+              "board_sha256": "aa6709b4407a2f023fce1bfc7386aea4aebb7a846f51ae6d1768b63dda492a48"
+            },
+            "discovery": {
+              "placements": 100000,
+              "top_out": false,
+              "blocked_piece": null,
+              "layers": 151,
+              "mean_occupancy": 16434.1,
+              "max_occupancy": 19873,
+              "max_height": 8,
+              "longest_gap_between_clears": 2310,
+              "moves_sha256": "57934037181351adaab7691bf1e55215499450552acc21b8fc19cae1a9b3a0b9",
+              "board_sha256": "db9711bf6fd15702c55804489e8116582c2c6088c4a689c0f5190d426f88b7b1"
+            }
+          },
+          {
+            "seed": 84170010,
+            "v2": {
+              "placements": 42812,
+              "top_out": true,
+              "blocked_piece": "CROSS",
+              "layers": 54,
+              "mean_occupancy": 16695.1,
+              "max_occupancy": 50677,
+              "max_height": 16,
+              "longest_gap_between_clears": 2429,
+              "moves_sha256": "4febc617112734b5f0f667b16f62563aa840b1a212a01c4c940ca1d306887221",
+              "board_sha256": "8001bce61a9d1ecc469ae62e638ab6d6e69b90a1ec6ef1c084a8bd6e3d2858c2"
+            },
+            "discovery": {
+              "placements": 100000,
+              "top_out": false,
+              "blocked_piece": null,
+              "layers": 151,
+              "mean_occupancy": 16372.6,
+              "max_occupancy": 20334,
+              "max_height": 9,
+              "longest_gap_between_clears": 2351,
+              "moves_sha256": "4c6f5eba03a3fc86f80f51cacc996b4dd3ea6505c03ac36c51e768c1f78864ac",
+              "board_sha256": "4bc62b87058772a32007c101c515031f72f1724b52b0d2695914c10f68dc7ae5"
+            }
+          },
+          {
+            "seed": 84170011,
+            "v2": {
+              "placements": 33117,
+              "top_out": true,
+              "blocked_piece": "CROSS",
+              "layers": 39,
+              "mean_occupancy": 22692.4,
+              "max_occupancy": 50545,
+              "max_height": 16,
+              "longest_gap_between_clears": 2343,
+              "moves_sha256": "326d1a5045d163bf27fe0a2d13390b1ee577ef475b54e02b1c8a6e6e6640043e",
+              "board_sha256": "92db9616777345ffdd8b3aba9c3cfa888350aba6e41cfaa3fdf06408da44ea01"
+            },
+            "discovery": {
+              "placements": 100000,
+              "top_out": false,
+              "blocked_piece": null,
+              "layers": 151,
+              "mean_occupancy": 15942.5,
+              "max_occupancy": 20188,
+              "max_height": 8,
+              "longest_gap_between_clears": 2306,
+              "moves_sha256": "891b2e20440436e53b4af34659a72e2604705af730be3766a3a9b7939a6db347",
+              "board_sha256": "8824b45b94fc57b5c85eb8842bf1bd458c04b9249ae9a701826369d7faa7c518"
+            }
+          },
+          {
+            "seed": 84170012,
+            "v2": {
+              "placements": 51616,
+              "top_out": true,
+              "blocked_piece": "CROSS",
+              "layers": 68,
+              "mean_occupancy": 16648.0,
+              "max_occupancy": 49233,
+              "max_height": 16,
+              "longest_gap_between_clears": 2494,
+              "moves_sha256": "4b8c01cce56b0e1dca33c26c5844c175cf00753ab4f725bb70b1d85cd98a8dbb",
+              "board_sha256": "e6cc665d86586167c6509dab6fba8d782f36578707c6ddd1585edc3153d8052d"
+            },
+            "discovery": {
+              "placements": 100000,
+              "top_out": false,
+              "blocked_piece": null,
+              "layers": 151,
+              "mean_occupancy": 15799.2,
+              "max_occupancy": 19074,
+              "max_height": 8,
+              "longest_gap_between_clears": 2417,
+              "moves_sha256": "c182190b175dc97a2fc18f070c14819034548eb73aa8b84ac85b4ba0450d5d12",
+              "board_sha256": "9799c9890b7ecbbd0c63cfd23e8b08043e63cbe2e68af6f97666828e404264c2"
+            }
+          }
+        ]
+      },
+      "stress": {
+        "seed": 84172001,
+        "cap_per_game": 1000000,
+        "sample_every": 500,
+        "models": {
+          "v2": {
+            "placements": 51606,
+            "top_out": true,
+            "blocked_piece": "CROSS",
+            "layers": 68,
+            "mean_occupancy": 17907.7,
+            "max_occupancy": 49418,
+            "max_height": 16,
+            "longest_gap_between_clears": 1837,
+            "moves_sha256": "a37aa3cd4f592529bf5d8d8956415b8eb59d20417c9a7710f21224024148c92a",
+            "board_sha256": "0fbc4afbb78bdc6b13411bbd440daf3a67d7bfa4ef4457eda903fdb0c94524a5"
+          },
+          "discovery": {
+            "placements": 504026,
+            "top_out": true,
+            "blocked_piece": "CROSS",
+            "layers": 768,
+            "mean_occupancy": 13206.6,
+            "max_occupancy": 55593,
+            "max_height": 16,
+            "longest_gap_between_clears": 2851,
+            "moves_sha256": "3b67c6ae879eecf9126cae9d7030ee88012531cff808b77be43510f495443555",
+            "board_sha256": "4ec839023bce611372842cb01090416d0445a79ec7e19008d55c9d6e530316b0"
+          }
+        },
+        "command": ".venv/bin/python -B tools/compare_wells_models.py --piece-set discovery --model v2=models/trained-wells-v2.json --model discovery=models/trained-wells-discovery.json --seeds 84172001:84172001 --placements 1000000 --sample 500 --workers 2 --output /tmp/wells-discovery-stress.json"
+      },
+      "replay": {
+        "seed": 84171001,
+        "cap": 5000,
+        "model": "discovery",
+        "each_piece_placed": 250,
+        "placements_replayed": 5000,
+        "reference_drop_cross_checks": 2007,
+        "board_sha256": "36552934024292ab5ec5fb6685a9af0bb60658e030096f5b8058a1fc987afd3c",
+        "moves_sha256": "9c6a9df05c64b0d3145914b780f2978c9d7f617aa762c37da82cef3ede32a2af",
+        "layers": 4,
+        "method": "The ordinary Python policy/commit path and batch-native engine produced byte-identical moves. An independent one-step rigid drop regenerated the stream and verified the final board.",
+        "commands": [
+          ".venv/bin/python -B tools/verify_trained_wells.py play --engine python --piece-set discovery --seed 84171001 --cap 5000 --every 250 --model models/trained-wells-discovery.json --output /tmp/wells-discovery-python",
+          ".venv/bin/python -B tools/verify_trained_wells.py play --engine native --piece-set discovery --seed 84171001 --cap 5000 --every 250 --model models/trained-wells-discovery.json --output /tmp/wells-discovery-native",
+          ".venv/bin/python -B tools/verify_trained_wells.py replay --piece-set discovery --seed 84171001 --output /tmp/wells-discovery-native"
+        ]
+      }
+    }
+  }
+}
