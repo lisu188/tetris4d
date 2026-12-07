@@ -1,0 +1,80 @@
+{
+  "schema": "trained-wells-linear-v2",
+  "feature_names": [
+    "new_levels",
+    "new_holes",
+    "covers_ready",
+    "well_benefit",
+    "height_cost",
+    "roughness",
+    "high",
+    "completed_levels",
+    "completion_urgency"
+  ],
+  "weights": [
+    7712.350673765778,
+    66.0594149755652,
+    0.8352551790162166,
+    0.01711630006614644,
+    0.01011109885411282,
+    0.37533245579579827,
+    2.101470168590463,
+    6.156320499788218,
+    -101.91242270746338
+  ],
+  "theta": [
+    3.2145751637343114,
+    2.0899998953950716,
+    0.2533206141136993,
+    0.2585539199392609,
+    0.2964025611437689,
+    1.2086453954282765,
+    1.172036421023052,
+    0.1940609900788918,
+    -1.00569144668162
+  ],
+  "parameterization": "sinh",
+  "weight_formula": "w = sinh(3*theta) / scale",
+  "scale": [
+    1.0,
+    4.0,
+    1.0,
+    50.0,
+    100.0,
+    50.0,
+    8.0,
+    0.1,
+    0.1
+  ],
+  "lower_score_is_better": true,
+  "budget": 1536,
+  "training": {
+    "method": "cross-entropy method fine-tuning on capped survival (native loop)",
+    "initialization": "theta of trained-wells-v2.json for all 9 supplied features",
+    "initial_model_sha256": "6d6a39e625521dd0ffbe6a1dda8af97543b813933d4d07497dad668a782d67a1",
+    "piece_set": "discovery",
+    "sample_every": 1000,
+    "old_std": 0.44,
+    "new_std": 0.5,
+    "fitness": "mean successful placements before physical top-out or cap",
+    "rng_seed": 20261203,
+    "generations": 6,
+    "population": 12,
+    "elite": 3,
+    "games_per_generation": 4,
+    "placements_per_game": 120000,
+    "train_seed_range": [
+      83010000,
+      83010023
+    ],
+    "selection": {
+      "criterion": "highest mean capped placements on shared development seeds",
+      "candidate": "g0_best",
+      "games": 12,
+      "seed_range": [
+        83110000,
+        83110011
+      ]
+    }
+  }
+}
