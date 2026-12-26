@@ -1,4 +1,78 @@
-# Tetris 4D
+# Tetris 5D
+
+Play on a **16 × 16 × 16 × 16 × 16** board. Move along X, Y, W and V, rotate
+in ten planes, then drop along negative Z. Every part of a piece travels the
+same distance, even when it spans several sections. To clear a layer, fill
+all **65,536** X/Y/W/V cells at one Z. Higher layers shift down together.
+
+```bash
+python sparse_tetris_5d_optimized.py
+```
+
+Use Python 3.10+ with Tkinter. On Ubuntu, install `python3-tk` for the GUI.
+The 5D engine and planner use the standard library. The original launcher
+also accepts `--dimensions 5`, or click **Play 5D** in its 4D window to
+open a separate game with the same seed.
+
+![Tetris 5D with a penteract spanning four sections](docs/tetris-5d.png)
+
+The **section map** shows all 256 W/V pairs. Mint marks the active piece,
+gold outlines the selected section, and blue shows the stack. Click a square
+or a thumbnail below the well to inspect a section. **Follow** tracks the
+section with the most active cells. The **top view** shows its X/Y columns.
+Hover over either map for exact counts. The dashed outline shows the landing.
+
+| Action | Control |
+| --- | --- |
+| Move X / Y | Arrow keys, WASD or click the top view |
+| Move W / V | Q and E / Z and X, or Shift-click the section map |
+| Rotate XY, XZ, XW, YZ, YW, ZW | 1–6 |
+| Rotate XV, YV, ZV, WV | 7, 8, 9, 0 |
+| Reverse a turn | Shift + number or right-click a rotation button |
+| Suggest a placement in Human mode | H or **Hint** |
+| Switch Human / Autoplay | Tab or the mode button |
+| Drop in Human mode or start/pause Autoplay | Space |
+| Drop one piece / restart the same seed | Enter / R |
+| Inspect W / V without moving the piece | Brackets / comma and period |
+| Orbit / zoom / restore camera and follow | Drag / wheel / Home |
+
+To watch a game, press **Tab**, choose a speed and press **Space**. Use
+**Unlimited** to reach a clear quickly. Launch with `--stop-after-clear`
+to pause at each clear and inspect the board.
+
+The default `mixed` bag contains all 25 shapes. The `5d` bag draws only
+**BURST**, **SPIRAL**, **STAR**, **HALO** and **PENTERACT**. These five span
+all five axes. **Practice** selects any piece immediately. The original
+`classic`, `expanded`, `4d` and `discovery` bags keep their seeded draws in
+5D, where every shape can also rotate into V.
+
+## Benchmark, save and replay in 5D
+
+```bash
+python sparse_tetris_5d_optimized.py --test
+python sparse_tetris_5d_optimized.py --catalog
+python sparse_tetris_5d_optimized.py --benchmark --seed 7 --pieces 100000 --stop-after-clear --record game5d.json
+python sparse_tetris_5d_optimized.py --replay game5d.json
+```
+
+Use **File → Save game** and **File → Load game** to resume from the last
+locked piece. Benchmark recording is opt-in. The 5D format stores V and a
+16-bit rotation index for up to 1,920 orientations per piece. Loading replays
+every drop and checks the final board. Keep 4D game-library files separate.
+
+The packing planner searches translations in parallel using layer bit masks.
+It prefers supported landings and makes an exhaustive legality check before
+declaring game over. In the `5d` bag it leaves room for PENTERACTs to tile
+pairs of layers. On seed 7 the mixed bag cleared its first layer at drop
+24,180 and reached the 100,000-drop cap with six clears. The five-piece bag
+cleared six layers before topping out at 76,830. See the [independently
+replayed runs](validation/tetris-5d.json) for the other seeds and limits.
+
+## 4D game and training
+
+The rest of this guide covers the original 4D engine. Its native scorer,
+trained policies, neural checkpoints and automatic game library use the
+four-dimensional board. Launch `sparse_tetris_4d_optimized.py` for that mode.
 
 Train a sigmoid policy with PPO to maximize successful placements in a
 **16 × 16 × 16 × 16** falling-block game. The repository includes the rigid-body
@@ -347,7 +421,7 @@ historical blobs. See [storage and recovery](docs/ppo-workflow.md).
 
 ## Game library
 
-Every game played by the engine (training rollouts, calibration and selection games,
+Every 4D game played by the engine (training rollouts, calibration and selection games,
 pretraining/critic collection tools and the GUI) is recorded once, compactly and
 content-addressed, in `data/game-library/` of the main checkout (set
 `TETRIS4D_GAME_LIBRARY=<dir>` to relocate or `=off` to disable; tests do not record).

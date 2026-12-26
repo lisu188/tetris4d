@@ -2040,6 +2040,21 @@ class WellView:
                        tags=(tag, 'active_dynamic' if owner == -1 else 'static_mesh'))
         return first
 
+    def _draw_voxels(self, stack, moving, occupied, rebuild):
+        """Cache the locked mesh and depth-sort moving faces into it."""
+        c = self.canvas
+        if rebuild:
+            static_faces = self._faces(stack, occupied)
+            self._static_depths = [face[0] for face in static_faces]
+            self._static_items = self._static_mesh(static_faces)
+        c.delete('active_dynamic')
+        for i, face in enumerate(self._faces(moving, occupied)):
+            tag = f'active_face:{i}'
+            self._face(face, tag)
+            position = bisect.bisect_right(self._static_depths, face[0])
+            if position < len(self._static_items):
+                c.tag_lower(tag, self._static_items[position])
+
     def draw(self, game: Game, move: Move | None, progress: float = 0.0,
              w_slice: int = 0, cutoff: int = HEIGHT - 1) -> None:
         self.last_args = (game, move, progress, w_slice, cutoff)
@@ -2085,7 +2100,8 @@ class WellView:
         occupied.update(((x, y, round(z, 9)), -1) for x, y, z, _, _ in moving)
         grid_contacts = tuple((x, y, round(z, 9)) for x, y, z, _, _ in moving if round(z, 9).is_integer())
         scene_key = (stack_key, grid_contacts, width, height, self.yaw, self.elevation, self.zoom)
-        if scene_key != getattr(self, '_scene_key', None):
+        rebuild = scene_key != getattr(self, '_scene_key', None)
+        if rebuild:
             self._scene_key = scene_key
             self.scene_rebuilds += 1
             self._overlay_key = None
@@ -2109,16 +2125,7 @@ class WellView:
             for x in (0, WIDTH):
                 for y in (0, DEPTH):
                     self._line((x, y, 0), (x, y, HEIGHT), fill='#58738B', dash=(3, 5))
-            static_faces = self._faces(self._stack, occupied)
-            self._static_depths = [face[0] for face in static_faces]
-            self._static_items = self._static_mesh(static_faces)
-        c.delete('active_dynamic')
-        for i, face in enumerate(self._faces(moving, occupied)):
-            tag = f'active_face:{i}'
-            self._face(face, tag)
-            position = bisect.bisect_right(self._static_depths, face[0])
-            if position < len(self._static_items):
-                c.tag_lower(tag, self._static_items[position])
+        self._draw_voxels(self._stack, moving, occupied, rebuild)
         overlay_key = (id(move), w_slice, cutoff, width, height, self.yaw, self.elevation, self.zoom)
         if overlay_key != getattr(self, '_overlay_key', None):
             self._overlay_key = overlay_key
@@ -2684,6 +2691,7 @@ class TetrisApp:
         header = ttk.Frame(outer, style='Tetris.TFrame')
         header.grid(row=0, column=0, sticky='ew')
         ttk.Label(header, text='Sparse Tetris 4D', font=('TkDefaultFont', 22, 'bold'), style='Tetris.TLabel').pack(side='left')
+        ttk.Button(header, text='Play 5D', command=self.show_five_d, style='Tetris.TButton').pack(side='left', padx=14)
         ttk.Label(header, textvariable=self.stats, style='Tetris.TLabel', font=('TkFixedFont', 10)).pack(side='right')
         ttk.Label(outer, text=(f'16⁴ = 65,536 cells / optional learned sigmoid policy: {NEURAL_AGENT.metadata["parameters"]:,} trainable parameters / {NEURAL_AGENT.device}'
                         if NEURAL_AGENT is not None else '16⁴ = 65,536 cells  /  4,098 inputs → 23,040 sigmoid units → 1 linear score  /  73,218 connections'),
@@ -2787,6 +2795,16 @@ class TetrisApp:
         root.bind('<Configure>', lambda event: self.redraw_small())
         self.refresh_plan()
         self.tick_id = root.after(16, self.tick)
+
+    def show_five_d(self) -> None:
+        import tkinter as tk
+        from tetris_5d_ui import TetrisApp as FiveDApp
+        if self.running:
+            self.toggle()
+        if getattr(self, 'five_d', None) and self.five_d.root.winfo_exists():
+            self.five_d.root.lift()
+        else:
+            self.five_d = FiveDApp(tk.Toplevel(self.root), self.game.seed)
 
     def change_speed(self, event=None) -> None:
         self.speed.set(PLAYBACK_SPEEDS[self.speed_choice.get()])
@@ -3646,8 +3664,16 @@ def start_benchmark_logging(args):
 
 def main(argv: Sequence[str] | None = None) -> int:
     global NEURAL_AGENT
+    dimensions = argparse.ArgumentParser(add_help=False, allow_abbrev=False)
+    dimensions.add_argument('--dimensions', choices=(4, 5), type=int, default=4,
+                            help='Select 4D (default) or 5D. Use --dimensions 5 --help for 5D options.')
+    selected, argv = dimensions.parse_known_args(argv)
+    if selected.dimensions == 5:
+        from sparse_tetris_5d_optimized import main as five_d_main
+        return five_d_main(argv)
     NEURAL_AGENT = None
-    parser = argparse.ArgumentParser(description='Rigid 4D Tetris with a fixed sparse sigmoid evaluator and live activation slices.')
+    parser = argparse.ArgumentParser(parents=[dimensions], description=(
+        'Rigid 4D Tetris with a fixed sparse sigmoid evaluator and live activation slices.'))
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument('--test', action='store_true')
     mode.add_argument('--catalog', action='store_true', help='Export names, cells, sizes and rotations of every piece.')
