@@ -1,0 +1,108 @@
+{
+  "description": "5D packing planner from an empty 16^5 well. Each game stopped after 100,000 placements or at physical top-out.",
+  "python": "3.12.3",
+  "source_sha256": {
+    "tetris_5d.py": "dd1fe81c4d1a9c96447c88c2aad28d57f459164c0efa1a843337305dfbe54de2",
+    "sparse_tetris_5d_optimized.py": "7fc852bcffde047b2ad040d842d2457a98e0fb24e02665436416ce06bc7ffdc5",
+    "sparse_tetris_4d_optimized.py": "1f24d43f5b28e1683d4ac03e840eaf6acca65031a085c4bd6b7432e43f7e8172",
+    "tests/test_5d.py": "118b058cf74d193e51ef647ecd085309009d985fefd8d1de828ff390b9cd0dc2"
+  },
+  "commands": [
+    "python -B -S sparse_tetris_5d_optimized.py --benchmark --pieces 100000 --games 1 --piece-set BAG --seed SEED",
+    "PYTHONPATH=tests python -B -S -c \"from test_5d import cli, game, verify_game; state = cli.run_game(7, 'mixed', 100000); verify_game(state); assert game.Game.replay(state.record()).record() == state.record()\""
+  ],
+  "verification": "Substitute the bag name and seed in each command. For each run, verify_game regenerated the shuffled bags, used the catalog orientations, lowered every piece from above the well one Z step at a time against separate column masks, compacted layers and checked the final board digest, clear count and next piece. It looked for a legal next placement by stepping through the available coordinates, exhausting all 38,416 possible STAR origins at each top-out. Game.replay also round-tripped the compact record. All checks passed.",
+  "scope": "These fixed seeds include development runs. The capped games had a legal next placement. Results do not establish a general survival bound.",
+  "runs": [
+    {
+      "seed": 7,
+      "piece_set": "mixed",
+      "pieces": 100000,
+      "cells_placed": 768000,
+      "hyperlayers": 6,
+      "first_clear_piece": 24180,
+      "score": 600,
+      "occupied_cells": 374784,
+      "drops_sha256": "88a79df9d2d043fb86890b091efc43eda7bef3e05c9decfb4d6f66465d2857a1",
+      "holes": 573,
+      "max_height": 9,
+      "game_over": false,
+      "board_sha256": "dd3cf3b49af3592261bfbb772b81316df8d3dd6781f3d54c615476fb7fb639cf"
+    },
+    {
+      "seed": 198731,
+      "piece_set": "mixed",
+      "pieces": 100000,
+      "cells_placed": 768000,
+      "hyperlayers": 4,
+      "first_clear_piece": 14066,
+      "score": 400,
+      "occupied_cells": 505856,
+      "drops_sha256": "84a7b3a0b79120dff5de2676833da779cf74922f9c89d887920b96b7e19ed01d",
+      "holes": 1508,
+      "max_height": 10,
+      "game_over": false,
+      "board_sha256": "db60a00a856ed42bb7cc2c73254623d8c602ecf76ebbe42d116b603ee829a29e"
+    },
+    {
+      "seed": 20261226,
+      "piece_set": "mixed",
+      "pieces": 100000,
+      "cells_placed": 768000,
+      "hyperlayers": 5,
+      "first_clear_piece": 24248,
+      "score": 500,
+      "occupied_cells": 440320,
+      "drops_sha256": "b6faadef2e21fc261e785f19c5780890f5773510e43923278736e82dc02dcd0f",
+      "holes": 917,
+      "max_height": 9,
+      "game_over": false,
+      "board_sha256": "5f15a6039e9bc60e81840e85941b20d578f7c5e85a3777279b65f39379ab4d19"
+    },
+    {
+      "seed": 7,
+      "piece_set": "5d",
+      "pieces": 76830,
+      "cells_placed": 998790,
+      "hyperlayers": 6,
+      "first_clear_piece": 20476,
+      "score": 600,
+      "occupied_cells": 605574,
+      "drops_sha256": "c9ab9fef2fd91edef404bd546fcf7997cff8a1d6c9d7b40896fc9763b798c64b",
+      "holes": 341882,
+      "max_height": 16,
+      "game_over": true,
+      "board_sha256": "013a726269129c25f504ee85f3b05191a6cb4a09974b6a1879998a3d9ca76230"
+    },
+    {
+      "seed": 9,
+      "piece_set": "5d",
+      "pieces": 76742,
+      "cells_placed": 997658,
+      "hyperlayers": 6,
+      "first_clear_piece": 20478,
+      "score": 600,
+      "occupied_cells": 604442,
+      "drops_sha256": "5d4bbdd5077f12ab35abaf21f7acf503d677c2db345f4f8de1f554c51a99b63d",
+      "holes": 338792,
+      "max_height": 16,
+      "game_over": true,
+      "board_sha256": "8d39b677a2d00c665839e5413641d1e98dec1368bc7df0ca9f128b163aa473e7"
+    },
+    {
+      "seed": 20261226,
+      "piece_set": "5d",
+      "pieces": 76820,
+      "cells_placed": 998660,
+      "hyperlayers": 6,
+      "first_clear_piece": 20479,
+      "score": 600,
+      "occupied_cells": 605444,
+      "drops_sha256": "c288c98f5a5abaa1d424de929e3c3b3f30e4f14f119b80851c547604be71fe7f",
+      "holes": 339194,
+      "max_height": 16,
+      "game_over": true,
+      "board_sha256": "50d46dee3573442d9f6baef9fb46f2ef9215f8047a3ebe1ae7ff152ba481e914"
+    }
+  ]
+}
